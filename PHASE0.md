@@ -1,6 +1,6 @@
 # Sekat · Pengujian fase 0
 
-**27 Desember 2026 · Android System WebView** — Build baru menunggu verifikasi CI. Wajib ada `MULTI_PROFILE` pada penyedia WebView. Jika tidak tersedia, perbarui WebView dan buka ulang aplikasi. Uji juga perangkat tanpa dukungan dan pastikan tidak ada situs yang terbuka. Lihat [D11](DECISIONS.md).
+**27 Desember 2026 · Android System WebView** — [CI 52097437254](https://github.com/pandjiSTR/sekat/actions/runs/52097437254) lulus pada `8f61ccd`. Wajib ada `MULTI_PROFILE` pada penyedia WebView. Jika tidak tersedia, perbarui WebView dan buka ulang aplikasi. Uji juga perangkat tanpa dukungan dan pastikan tidak ada situs yang terbuka. Lihat [D11](DECISIONS.md).
 
 **Riwayat GeckoView 17 Desember 2026 — build debug lulus pada [60a167b](https://github.com/pandjiSTR/sekat/commit/60a167b3224ee4754d716484bdbca1bbcfd4028c).** Lihat [D10](DECISIONS.md) untuk toolchain dan [riwayat setiap run](PROGRESS.md). Belum ada keputusan akhir engine. Gunakan akun uji dan berkas sintetis sampai isolasi terverifikasi.
 
@@ -12,6 +12,14 @@
 4. Ringkasan run mencatat SHA sumber dan checkout. Setelah Gradle berhasil, workflow memeriksa XML JUnit untuk minimal 20 tes yang seluruhnya lulus tanpa dilewati, memeriksa satu APK debug tanpa libxul, libmozglue atau omni.ja dan mencatat SHA-256 berkasnya. Hasil yang diharapkan berupa satu APK universal `app/build/outputs/apk/debug/app-debug.apk` dengan nama artifact `Sekat-debug.apk` dan laporan `Sekat-reports` jika tersedia. Retensi tujuh hari. Bila gagal, catat kegagalan pertama yang relevan dan penyebab yang sudah disamarkan. Verifikasi perbaikan pada SHA baru.
 5. Uji manual pada HP memakai APK tepercaya dari run yang dicatat. Uji persistensi pada instalasi yang sama. Menghapus aplikasi menghapus data dan kunci debug bisa berubah antar-run.
 
+| Bukti | Hasil Android System WebView |
+|---|---|
+| SHA sumber, checkout dan kedua artifact | `8f61ccd0b0782f61ead5cdf191f19a8c18aecacb` |
+| Build debug, lint dan 20 tes JVM | Lulus. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52097437254/artifacts/17971079317) dan pemeriksaan XML JUnit. |
+| [Sekat-debug.apk](https://github.com/pandjiSTR/sekat/actions/runs/52097437254/artifacts/17970963502) | 30.155.645 byte (28,76 MiB), turun 94,83%. Pemeriksaan berkas GeckoView lulus. Kedaluwarsa 3 Januari 2027 pukul 17.52 WIB. |
+| SHA-256 metadata artifact GitHub | `f1d0e90be1876f3189b95fc06c1f71854350cb02d49decba598506d111e6fe13` |
+| Uji HP dan versi penyedia WebView | Belum tersedia. Empat tes tambahan hanya menguji logika impor identitas dan penghapusan profil. |
+
 | Bukti | Hasil GeckoView terdahulu |
 |---|---|
 | SHA sumber / SHA dibangun / run hijau | `60a167b3224ee4754d716484bdbca1bbcfd4028c` / sama / [49975373845](https://github.com/pandjiSTR/sekat/actions/runs/49975373845) |
@@ -21,6 +29,14 @@
 | Perangkat, Android, RAM, versi engine dan tanggal | Belum tersedia |
 
 Tes JVM mencakup pemetaan UUID, penggunaan ulang sesi, pin, kapasitas 1 dan 3, LRU, timeout, tekanan RAM, 50 profil, callback A → B → A, pemblokiran saat capture, UUID pengganti, batas cache, masa berlaku Live, pemilik popup, retensi tab pembuka dan validasi origin. Pengujian ini tidak membuka GeckoView, memeriksa database pada HP atau membuktikan isolasi situs.
+
+## Uji emulator di GitHub Actions
+
+[Sekat Emulator](.github/workflows/emulator.yml) dijalankan untuk push kode ke main atau secara manual. [Skrip runner](.github/scripts/emulator.sh) menjalankan [tiga tahap](app/src/androidTest/java/id/sekat/app/WebViewJourneyTest.kt) berurutan dengan force-stop, tanpa instal ulang atau penghapusan data global. Lihat D12. Periksa SHA dan artifact `Sekat-emulator-API36`.
+
+1. Buka dashboard, tulis dan baca cookie persisten, localStorage, IndexedDB dan Cache Storage pada origin yang sama. Pindah sepuluh kali. Uji frame Live dan ketukan menuju fullscreen tanpa reload. Ganti nama A.
+2. Buka proses baru, baca kembali kedua profil. Batalkan lalu konfirmasi hapus A saat preview aktif. Pastikan tab dan frame A hilang dan B masih utuh.
+3. Setelah restart kedua, cek daftar profil WebView, buat ulang A dengan UUID baru, pastikan penyimpanan kosong dan periksa B lagi.
 
 ## Cara memakai prototipe
 

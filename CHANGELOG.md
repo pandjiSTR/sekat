@@ -4,6 +4,10 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 27 Desember 2026 · Pengujian emulator
+
+- Tambah Sekat Emulator di GitHub Actions untuk menguji profil WebView, penyimpanan lintas proses, ketukan preview dan penghapusan individual. Simpan hasil dan dua gambar sintetis selama tujuh hari.
+
 ### 27 Desember 2026 · Android System WebView
 
 - Ganti runtime GeckoView dengan WebView sistem dan AndroidX WebKit 1.18.0. Wajibkan dukungan profil terpisah. Impor identitas aktif saat pembaruan di tempat dan minta login ulang.

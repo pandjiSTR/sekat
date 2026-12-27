@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+test "$GITHUB_ACTIONS" = true
+mkdir -p evidence
+report() {
+  printf '%s\n' "$1" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
+}
+report "### Sekat · API 36 · x86_64 · $GITHUB_SHA"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+"$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name sekat \
+  --package "system-images;android-36;google_apis;x86_64" --device pixel_6 <<<no
+adb start-server
+emulator -avd sekat -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader -accel on -cores 2 -memory 3072 -camera-back none -camera-front none \
+  > "$RUNNER_TEMP/boot.log" 2>&1 &
+emulator_pid=$!
+trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+for attempt in {1..180}; do
+  if ! kill -0 "$emulator_pid" 2>/dev/null; then
+    grep -iE 'error|fatal|panic' "$RUNNER_TEMP/boot.log" | head -12
+    exit 1
+  fi
+  booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+  if [[ "$booted" == 1 ]]; then break; fi
+  sleep 2
+done
+test "$booted" = 1
+adb shell wm dismiss-keyguard
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$scale" 0
+done
+adb shell svc wifi disable
+adb shell svc data disable
+provider=$(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')
+report "- $provider"
+adb install -t app/build/outputs/apk/debug/app-debug.apk
+adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+package=id.sekat.app
+exercise() {
+  local method="$1" result="$RUNNER_TEMP/instrumentation.txt"
+  adb shell am force-stop "$package"
+  # am instrument can exit zero after an assertion failure. Require exactly one pass.
+  if adb shell am instrument -w -e class "$package.WebViewJourneyTest#$method" \
+      "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" &&
+      grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
+    report "- PASS · $method"
+  else
+    report "- FAIL · $method"
+    grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|Process crashed' "$result" | head -24 || true
+    exit 1
+  fi
+}
+exercise isolateAndSwitch
+for shot in dashboard preview; do
+  adb exec-out run-as "$package" cat "cache/$shot.png" > "evidence/$shot.png"
+  file "evidence/$shot.png" | grep -q 'PNG image data'
+done
+exercise restartAndErase
+exercise replaceAndVerify
+report "- Three instrumentation runs passed on the same installation."

@@ -103,6 +103,10 @@ Basis data baru hanya mengimpor UUID, nama, slot dan avatar profil aktif pada pe
 
 [WebChromeClient](https://developer.android.com/reference/android/webkit/WebChromeClient) tidak menjamin identitas frame peminta popup. Tolak popup dan tawarkan tab independen setelah konfirmasi hanya untuk ketukan tautan HTTPS teridentifikasi. Alur yang membutuhkan window.opener mungkin gagal. Uji login resmi yang tersedia pada HP.
 
+## D12 · Uji instrumentasi pada emulator GitHub
+
+27 Desember 2026. Pisahkan workflow emulator dari build debug. Gunakan AVD API 36 sekali pakai dengan KVM di runner GitHub. Jalankan tiga metode instrumentasi pada satu instalasi dengan penghentian proses di antaranya. Setiap pemanggilan harus melaporkan satu tes lulus. Gunakan origin HTTPS sintetis yang sama lewat loadDataWithBaseURL, tanpa akun atau lalu lintas ke situs nyata. Bukti hanya berupa hasil per tahap, identitas build dan penyedia WebView, gambar beranda awal serta frame uji. Pertahankan FLAG_SECURE. Tes ini tidak membuktikan login, transport TLS, penghapusan fisik disk atau perilaku HP.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

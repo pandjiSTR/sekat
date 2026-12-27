@@ -1,0 +1,177 @@
+package id.sekat.app
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.webkit.WebView
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.drawToBitmap
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import id.sekat.app.browser.Tab
+import id.sekat.app.data.Profile
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+/** Three ordered am instrument invocations, each in a fresh process on one disposable AVD. */
+class WebViewJourneyTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private lateinit var model: BrowserModel
+    private val origin = "https://sekat.test"
+    private val probe by lazy {
+        InstrumentationRegistry.getInstrumentation().context.assets.open("probe.html")
+            .bufferedReader().use { it.readText() }
+    }
+
+    private fun <T> main(block: () -> T) = ui.runOnUiThread(block)
+    private fun await(condition: () -> Boolean) {
+        ui.waitUntil(timeoutMillis = 30_000) { main(condition) }
+    }
+    private fun profile(slot: Int) = model.profiles.value.single { it.slot == slot }
+    private fun text(label: String) = ui.onNodeWithText(label).performClick()
+    private fun icon(label: String) = ui.onNodeWithContentDescription(label).performClick()
+
+    @Before fun launch() {
+        model = main { ViewModelProvider(ui.activity)[BrowserModel::class.java] }
+        check(model.supported) { "MULTI_PROFILE unavailable" }
+        await { !model.busy && model.profiles.value.size == 2 }
+        check(profile(0).id != profile(1).id)
+        check(main { model.openTabs.isEmpty() })
+    }
+
+    private fun load(owner: Profile): WebView {
+        val html = probe
+        val view = main {
+            model.open(Tab(owner.id))
+            val page = checkNotNull(model.screen).page
+            check(page.tab.profileId == owner.id)
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            check(WebViewCompat.getProfile(page.session).name == owner.id)
+            page.session.apply {
+                stopLoading()
+                loadDataWithBaseURL("$origin/", html, "text/html", "UTF-8", null)
+            }
+        }
+        await {
+            val page = model.screen?.page
+            page?.session === view && page.site == origin && page.painted && !page.loading
+        }
+        check(js(view, "location.origin === '$origin' && typeof checkStorage === 'function'") == "true")
+        return view
+    }
+
+    private fun js(view: WebView, script: String): String {
+        val result = CompletableFuture<String>()
+        main { view.evaluateJavascript(script) { result.complete(it) } }
+        return result.get(10, TimeUnit.SECONDS)
+    }
+
+    private fun storage(view: WebView, owner: String?, write: Boolean = false) {
+        val expected = owner?.let { "'$it'" } ?: "null"
+        js(view, "void checkStorage($expected, $write)")
+        var verdict = ""
+        ui.waitUntil(timeoutMillis = 20_000) {
+            verdict = js(view, "window.verdict").trim('"')
+            verdict != "pending"
+        }
+        check(verdict == "passed") { "Storage check failed: $verdict" }
+        if (write) main {
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            WebViewCompat.getProfile(view).cookieManager.flush()
+        }
+    }
+
+    private fun save(name: String, image: Bitmap) {
+        File(ui.activity.cacheDir, "$name.png").outputStream().use {
+            check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
+    @Test fun isolateAndSwitch() {
+        val a = profile(0)
+        val b = profile(1)
+        ui.onNodeWithText(a.name).assertIsDisplayed()
+        ui.onNodeWithText(b.name).assertIsDisplayed()
+        save("dashboard", main { ui.activity.window.decorView.drawToBitmap() })
+        val first = load(a)
+        storage(first, null)
+        storage(first, "A", write = true)
+        check(js(first, "window.alive = true") == "true")
+        val second = load(b)
+        storage(second, null)
+        storage(second, "B", write = true)
+        repeat(10) { index ->
+            val toA = index % 2 == 0
+            text(if (toA) b.name else a.name)
+            text(if (toA) a.name else b.name)
+            val target = if (toA) first else second
+            await { model.screen?.page?.session === target && target.isAttachedToWindow }
+            storage(target, if (toA) "A" else "B")
+        }
+        icon("Kembali ke profil")
+        icon("Lihat pratinjau ${a.name}")
+        val tab = Tab(a.id)
+        await {
+            val frame = model.snapshot(tab)
+            frame != null && frame.liveFor(model.screen?.ticket, SystemClock.elapsedRealtime()) > 0 &&
+                frame.pixels.getPixel(frame.pixels.width / 2, frame.pixels.height / 2) == 0xff146d58.toInt()
+        }
+        save("preview", main { checkNotNull(model.snapshot(tab)).pixels })
+        ui.onNodeWithContentDescription("Pratinjau hanya-baca").performTouchInput { click() }
+        await { model.screen?.fullscreen == true && model.screen?.page?.session === first }
+        check(js(first, "window.alive === true && window.touches === 0") == "true")
+        check(main { model.saveIdentity(a, "A baru", a.avatarKey) })
+        await { !model.busy && profile(0).name == "A baru" }
+        check(profile(0).id == a.id)
+    }
+
+    @Test fun restartAndErase() {
+        val a = profile(0)
+        check(a.name == "A baru")
+        storage(load(profile(1)), "B")
+        storage(load(a), "A")
+        icon("Kembali ke profil")
+        icon("Lihat pratinjau ${a.name}")
+        await { model.snapshot(Tab(a.id))?.ticket == model.screen?.ticket && model.screen != null }
+        icon("Menu ${a.name}")
+        text("Hapus data profil")
+        text("Batal")
+        check(!profile(0).pending)
+        icon("Menu ${a.name}")
+        text("Hapus data profil")
+        text("Hapus data")
+        await { !model.busy && profile(0).pending }
+        main {
+            check(model.snapshot(Tab(a.id)) == null)
+            check(model.openTabs.none { it.profileId == a.id })
+            model.open(Tab(a.id))
+            check(model.screen == null)
+        }
+        text(profile(1).name)
+        storage(main { checkNotNull(model.screen).page.session }, "B")
+    }
+
+    @Test fun replaceAndVerify() {
+        val old = profile(0)
+        check(old.pending)
+        main {
+            check(old.id in model.cleared)
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            check(old.id !in ProfileStore.getInstance().allProfileNames)
+        }
+        text("Buat profil pengganti")
+        text("Buat profil")
+        await { !model.busy && !profile(0).pending }
+        val fresh = profile(0)
+        check(fresh.id != old.id && fresh.name == old.name)
+        storage(load(fresh), null)
+        storage(load(profile(1)), "B")
+    }
+}
