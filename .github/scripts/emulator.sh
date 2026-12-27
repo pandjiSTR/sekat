@@ -64,6 +64,8 @@ cold_starts() {
   local key="$1" timing
   for launch in {1..10}; do
     adb shell am force-stop "$package"
+    # Let the launcher finish the previous close animation before starting a fresh process.
+    sleep 2
     adb logcat -c
     adb shell am start -W -n "$package/.MainActivity" >/dev/null
     timing=""

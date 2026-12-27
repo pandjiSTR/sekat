@@ -40,7 +40,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current as MainActivity
     val unlocked = members.filterNot(model::locked).map { it.id }
-    val active = model.canRender && !model.busy
+    val active = model.canRender && !model.busy && model.supported
     LaunchedEffect(state, ordered, unlocked, active, focus, layout) {
         if (!active) return@LaunchedEffect
         snapshotFlow { state.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }

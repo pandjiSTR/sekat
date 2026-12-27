@@ -19,3 +19,11 @@ HSPLandroidx/datastore/core/**->**(**)**
 HSPLcoil3/compose/**->**(**)**
 HSPLandroidx/compose/material3/SurfaceKt**->**(**)**
 HSPLandroidx/compose/material3/ChipKt**->**(**)**
+HSPLandroidx/compose/material3/IconButtonKt**->**(**)**
+HSPLandroidx/compose/material3/TextKt**->**(**)**
+HSPLandroidx/compose/material3/MaterialThemeKt**->**(**)**
+HSPLandroidx/compose/ui/text/font/**->**(**)**
+HSPLandroidx/compose/ui/text/platform/**->**(**)**
+HSPLandroidx/activity/ComponentActivity**->**(**)**
+HSPLandroidx/lifecycle/ViewModel**->**(**)**
+HSPLcoil3/RealImageLoader**->**(**)**

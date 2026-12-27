@@ -94,9 +94,17 @@ fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier,
     promote: Boolean = false, onPromote: () -> Unit = {}) {
     val display = model.preview(tab)
     val frame = model.snapshot(tab)
+    // While the card grows, use its existing validated pixels without reparenting Chromium.
+    var attach by remember(display, model.reduced) {
+        mutableStateOf(frame == null || model.monitoring || model.reduced)
+    }
+    if (!attach && display != null) LaunchedEffect(display) {
+        delay(EXPAND_MS.toLong())
+        attach = true
+    }
     DisposableEffect(tab) { onDispose { model.previewBounds.remove(tab) } }
     Box(modifier.onGloballyPositioned { model.previewBounds[tab] = it.boundsInRoot() }) {
-        if (display != null) Renderer(model, display, Modifier.matchParentSize())
+        if (display != null && attach) Renderer(model, display, Modifier.matchParentSize())
         // This opaque sibling owns touch and accessibility. Only validated pixels are exposed.
         Box(
             Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)

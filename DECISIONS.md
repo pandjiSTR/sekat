@@ -127,6 +127,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Atas permintaan pengguna hilangkan merek di kiri atas dari Profil dan Monitor. Pertahankan ikon launcher dan identitas di tengah layar kunci. Baca Room, preferensi dan kemampuan WebView secara paralel sebelum interaksi. Gunakan R8 untuk release dan varian startup yang ditandatangani sementara di CI. Bandingkan instalasi biasa dengan Baseline Profile terpasang menggunakan commit frame pertama yang berisi data. Jalankan pengukuran interaksi pada benchmark tanpa minifikasi agar tes bisa mengakses model langsung. Ukur expand dan fullscreen melalui jam Android dengan animasi skala 1. Profil ART tidak mengubah konteks WebView.
 
+## D18 · Akses dashboard dan dukungan profil
+
+28 Desember 2026. Hasil 9280357 memperlihatkan biaya startup masih tinggi. Revisi D17 agar dashboard dapat digunakan setelah data dan status kunci siap. Periksa kemampuan WebView setelah frame tersebut atau saat permintaan buka pertama. Periksa dahulu jika ada jurnal penghapusan. Tunggu jawaban sebelum membuka halaman, tawarkan pembatalan dan batalkan saat aplikasi terkunci. Tetap tolak pembukaan bila MULTI_PROFILE tidak tersedia. Gunakan frame tersimpan ketika membuka kartu yang sudah memiliki pratinjau.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

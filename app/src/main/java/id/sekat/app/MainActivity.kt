@@ -58,7 +58,17 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         val browser = model
-        setContent { SekatApp(browser, ::readyFrame) }
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!browser.ready && browser.busy) return false
+                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+        setContent {
+            if (browser.ready || !browser.busy) SekatApp(browser, ::readyFrame)
+        }
     }
 
     private var reported = false
@@ -73,6 +83,7 @@ class MainActivity : ComponentActivity() {
                 android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} ready_ms=$elapsed")
             }
             reportFullyDrawn()
+            if (!isDestroyed) model.checkEngine()
         }
         if (decor.isHardwareAccelerated) decor.viewTreeObserver.registerFrameCommitCallback(committed)
         else decor.postOnAnimation(committed)

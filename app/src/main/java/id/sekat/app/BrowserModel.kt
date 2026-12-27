@@ -37,9 +37,23 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     private val database by store
     private val dao get() = database.profiles()
     private val engine = BrowserEngine()
-    private val capabilities = viewModelScope.async(Dispatchers.Default) { engine.supported }
-    var supported by mutableStateOf(false)
+    private val capabilities = viewModelScope.async(Dispatchers.Default, start = CoroutineStart.LAZY) { engine.supported }
+    var engineSupport by mutableStateOf<Boolean?>(null)
         private set
+    val supported get() = engineSupport == true
+    var opening by mutableStateOf(false)
+        private set
+    private var queuedOpen: Job? = null
+
+    fun checkEngine() {
+        if (engineSupport == null) viewModelScope.launch { engineSupport = capabilities.await() }
+    }
+
+    fun cancelOpen() {
+        queuedOpen?.cancel()
+        queuedOpen = null
+        opening = false
+    }
     val liveLimit = BuildConfig.LIVE_LIMIT
     private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, capacity = liveLimit, dispose = WebPage::close)
     private val frames = FrameCache<Bitmap>()
@@ -114,6 +128,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun lockNow() {
+        cancelOpen()
         transitionFrom = null
         if (requiresUnlock) {
             appLocked = true
@@ -292,8 +307,11 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         requiresUnlock = prefs[lockKey] == true
         appLocked = requiresUnlock
         val loaded = data.await()
-        supported = capabilities.await()
-        if (supported) loaded.first.filter { it.pending }.forEach { clearContext(it) }
+        val pending = loaded.first.filter { it.pending }
+        if (pending.isNotEmpty()) {
+            engineSupport = capabilities.await()
+            if (supported) pending.forEach { clearContext(it) }
+        }
         loaded
     }
 
@@ -334,7 +352,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun erase(profile: Profile) {
-        if (!available(profile.id)) return
+        if (!supported || !available(profile.id)) return
         write {
             val pending = profile.markPending()
             dao.beginErase(profile)
@@ -412,6 +430,18 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun open(tab: Tab, full: Boolean = true) {
+        cancelOpen()
+        if (engineSupport == null) {
+            if (!visible || busy || !available(tab.profileId)) return
+            opening = true
+            queuedOpen = viewModelScope.launch {
+                engineSupport = capabilities.await()
+                opening = false
+                queuedOpen = null
+                if (visible && supported && !busy && available(tab.profileId)) open(tab, full)
+            }
+            return
+        }
         if (!tab.main && sessions[tab] == null) return
         val rect = if (full && preview(tab) != null) previewBounds[tab] else null
         if (select(tab, full) == null) return
@@ -438,6 +468,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun dashboard() {
+        cancelOpen()
         requests.cancel()
         screen?.page?.deactivate()
         sessions.leave()

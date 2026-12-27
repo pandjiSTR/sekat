@@ -54,7 +54,7 @@ private val dark = darkColorScheme(
     primary = Color(0xFF8296FF), onPrimary = Color.Black, background = Color(0xFF0D0D0F),
     surface = Color(0xFF19191C), onBackground = Color(0xFFF5F5F7), onSurface = Color(0xFFF5F5F7),
 )
-private const val EXPAND_MS = 280
+internal const val EXPAND_MS = 280
 private val cardShape = RoundedCornerShape(20.dp)
 private val previewShape = RoundedCornerShape(12.dp)
 @Composable
@@ -86,10 +86,6 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
         }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                if (!model.ready && model.busy) {
-                    Text(tr("Memuat profil…", "Loading profiles…"), Modifier.align(Alignment.Center))
-                    return@Box
-                }
                 if (model.ready) SideEffect(readyFrame)
                 if (model.appLocked) {
                     Gate(model)
@@ -103,6 +99,13 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
                     else Dashboard(model, rows, state, shortList, filters) { settings = true }
                 }
                 if (settings) Settings(model) { settings = false }
+                if (model.opening) AlertDialog(
+                    onDismissRequest = model::cancelOpen,
+                    text = { Text(tr("Memeriksa dukungan WebView…", "Checking WebView support…")) },
+                    confirmButton = {
+                        TextButton(onClick = model::cancelOpen) { Text(tr("Batal", "Cancel")) }
+                    },
+                )
                 if (model.chooseTab) TabDialog(model, rows.filterNot(model::locked))
                 PreviewTransition(model, display)
                 SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
@@ -164,7 +167,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
                 }
             }
         }
-        if (!model.supported) Text(tr("Perbarui Android System WebView untuk menggunakan profil terpisah.", "Update Android System WebView to use separate profiles."),
+        if (model.engineSupport == false) Text(tr("Perbarui Android System WebView untuk menggunakan profil terpisah.", "Update Android System WebView to use separate profiles."),
             color = MaterialTheme.colorScheme.error)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!model.ready && !model.busy) Button(onClick = model::start) { Text(tr("Coba muat profil lagi", "Retry loading profiles")) }
@@ -309,7 +312,7 @@ private fun ProfileCard(
         }
         return
     }
-    val available = model.supported && !model.busy && !profile.pending
+    val available = model.engineSupport != false && !model.busy && !profile.pending
     var menu by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf(false) }
 
@@ -376,7 +379,7 @@ private fun ProfileCard(
                                 DropdownMenuItem(text = { Text(tr("Lepas sesi", "Release session")) },
                                     onClick = { menu = false; model.release(tab) })
                             }
-                            DropdownMenuItem(text = { Text(tr("Hapus data profil", "Clear profile data")) },
+                            DropdownMenuItem(enabled = model.supported, text = { Text(tr("Hapus data profil", "Clear profile data")) },
                                 onClick = { menu = false; erase = true })
                         }
                     }
@@ -437,7 +440,7 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
         }
     }
     val text = when {
-        !model.supported -> tr("Tidak didukung", "Unsupported")
+        model.engineSupport == false -> tr("Tidak didukung", "Unsupported")
         selected?.page?.failed == true -> tr("Gagal memuat", "Failed to load")
         frame != null && selected != null && frame.ticket == selected.ticket &&
             selected.page.painted && fresh -> "Live"
