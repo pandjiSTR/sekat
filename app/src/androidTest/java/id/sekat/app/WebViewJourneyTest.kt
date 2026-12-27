@@ -9,6 +9,7 @@ import androidx.core.view.drawToBitmap
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.ProfileStore
+import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import coil3.ImageLoader
@@ -24,7 +25,7 @@ import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
-/** Three ordered am instrument invocations, each in a fresh process on one disposable AVD. */
+/** Ordered am instrument invocations, each in a fresh process on one disposable AVD. */
 class WebViewJourneyTest {
     companion object {
         @BeforeClass @JvmStatic fun prepareScreenshots() {
@@ -67,6 +68,13 @@ class WebViewJourneyTest {
             check(page.tab.profileId == owner.id)
             check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             check(WebViewCompat.getProfile(page.session).name == owner.id)
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE))
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST))
+            WebViewCompat.getProfile(page.session).serviceWorkerController.setServiceWorkerClient(
+                object : ServiceWorkerClientCompat() {
+                    override fun shouldInterceptRequest(request: WebResourceRequest) = workerResponse(request)
+                }
+            )
             page.session
         }
         await { view.isAttachedToWindow }
@@ -76,7 +84,7 @@ class WebViewJourneyTest {
             // Supply only the fixture response. Forward real navigation events to Sekat.
             view.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                    if (request.url.toString() != "$origin/") return null
+                    if (request.url.toString() != "$origin/") return workerResponse(request)
                     return WebResourceResponse("text/html", "UTF-8", 200, "OK",
                         mapOf("Cache-Control" to "no-store"), html.byteInputStream())
                 }
@@ -116,6 +124,72 @@ class WebViewJourneyTest {
         val result = CompletableFuture<String>()
         main { view.evaluateJavascript(script) { result.complete(it) } }
         return result.get(10, TimeUnit.SECONDS)
+    }
+
+    private fun workerResponse(request: WebResourceRequest): WebResourceResponse? {
+        val marker = when (request.url.toString()) {
+            "$origin/worker-A.js" -> "A"
+            "$origin/worker-B.js" -> "B"
+            else -> return null
+        }
+        val script = "self.onmessage = e => e.ports[0].postMessage('$marker')"
+        return WebResourceResponse("application/javascript", "UTF-8", script.byteInputStream())
+    }
+
+    private fun outcome(view: WebView, key: String, expected: String) {
+        var result = ""
+        ui.waitUntil(timeoutMillis = 30_000) {
+            result = js(view, "window.$key").trim('"')
+            result != "pending"
+        }
+        check(result == expected) { "$key expected $expected, got $result" }
+    }
+
+    private fun worker(view: WebView, owner: String?, install: Boolean = false) {
+        val expected = owner?.let { "'$it'" } ?: "null"
+        js(view, "void inspectWorker($expected, $install)")
+        outcome(view, "workerResult", "passed")
+    }
+
+    @Test fun serviceWorkers() {
+        val first = load(profile(0))
+        worker(first, "A", true)
+        val second = load(profile(1))
+        worker(second, "B", true)
+        main { model.open(Tab(profile(0).id)) }
+        worker(first, "A")
+    }
+
+    private fun location(owner: Profile, allow: Boolean, granted: Boolean) {
+        val view = load(owner)
+        js(view, "requestLocation()")
+        await { model.requests.pending != null }
+        main {
+            val pending = checkNotNull(model.requests.pending)
+            check(pending.page.session === view && pending.site == origin)
+            check(pending.page.tab.profileId == owner.id)
+            check(pending.action == id.sekat.app.browser.SiteRequests.Action.LOCATION)
+        }
+        text(if (allow) "Izinkan" else "Batal")
+        outcome(view, "locationResult", if (granted) "granted" else "denied")
+    }
+
+    @Test fun locationIsolation() {
+        check(model.requests.locationGranted())
+        location(profile(0), allow = true, granted = true)
+        location(profile(1), allow = false, granted = false)
+    }
+
+    @Test fun locationReversed() {
+        check(model.requests.locationGranted())
+        location(profile(1), allow = true, granted = true)
+        location(profile(0), allow = false, granted = false)
+    }
+
+    @Test fun locationRevoked() {
+        check(!model.requests.locationGranted())
+        location(profile(0), allow = true, granted = false)
+        location(profile(1), allow = true, granted = false)
     }
 
     private fun storage(view: WebView, owner: String?, write: Boolean = false) {
@@ -199,8 +273,12 @@ class WebViewJourneyTest {
     @Test fun restartAndErase() {
         val a = profile(0)
         check(a.name == "A baru")
-        storage(load(profile(1)), "B")
-        storage(load(a), "A")
+        val second = load(profile(1))
+        storage(second, "B")
+        worker(second, "B")
+        val first = load(a)
+        storage(first, "A")
+        worker(first, "A")
         icon("Kembali ke profil")
         icon("Lihat pratinjau ${a.name}")
         await { model.snapshot(Tab(a.id))?.ticket == model.screen?.ticket && model.screen != null }
@@ -235,7 +313,11 @@ class WebViewJourneyTest {
         await { !model.busy && !profile(0).pending }
         val fresh = profile(0)
         check(fresh.id != old.id && fresh.name == old.name)
-        storage(load(fresh), null)
-        storage(load(profile(1)), "B")
+        val first = load(fresh)
+        storage(first, null)
+        worker(first, null)
+        val second = load(profile(1))
+        storage(second, "B")
+        worker(second, "B")
     }
 }

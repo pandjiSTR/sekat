@@ -1,6 +1,8 @@
 # Sekat · Pengujian fase 0
 
-**27 Desember 2026 · Android System WebView** — [CI 52097437254](https://github.com/pandjiSTR/sekat/actions/runs/52097437254) lulus pada `8f61ccd`. Wajib ada `MULTI_PROFILE` pada penyedia WebView. Jika tidak tersedia, perbarui WebView dan buka ulang aplikasi. Uji juga perangkat tanpa dukungan dan pastikan tidak ada situs yang terbuka. Lihat [D11](DECISIONS.md).
+**27 Desember 2026 · Terbaru** — [Sekat Android](https://github.com/pandjiSTR/sekat/actions/runs/52100855374) dan [Sekat Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52100855559) lulus pada `4765258617e61ccf18ec95f2f25b57df16e7feb5`. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972766293) dan [laporan Android](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972721426). Lihat rincian uji emulator di bawah.
+
+**27 Desember 2026 · Build awal Android System WebView** — [CI 52097437254](https://github.com/pandjiSTR/sekat/actions/runs/52097437254) lulus pada `8f61ccd`. Wajib ada `MULTI_PROFILE` pada penyedia WebView. Jika tidak tersedia, perbarui WebView dan buka ulang aplikasi. Uji juga perangkat tanpa dukungan dan pastikan tidak ada situs yang terbuka. Lihat [D11](DECISIONS.md).
 
 **Riwayat GeckoView 17 Desember 2026 — build debug lulus pada [60a167b](https://github.com/pandjiSTR/sekat/commit/60a167b3224ee4754d716484bdbca1bbcfd4028c).** Lihat [D10](DECISIONS.md) untuk toolchain dan [riwayat setiap run](PROGRESS.md). Belum ada keputusan akhir engine. Gunakan akun uji dan berkas sintetis sampai isolasi terverifikasi.
 
@@ -32,11 +34,14 @@ Tes JVM mencakup pemetaan UUID, penggunaan ulang sesi, pin, kapasitas 1 dan 3, L
 
 ## Uji emulator di GitHub Actions
 
-[Sekat Emulator](.github/workflows/emulator.yml) dijalankan untuk push kode ke main atau secara manual. [Skrip runner](.github/scripts/emulator.sh) menjalankan [tiga tahap](app/src/androidTest/java/id/sekat/app/WebViewJourneyTest.kt) berurutan dengan force-stop, tanpa instal ulang atau penghapusan data global. Lihat D12. Periksa SHA dan artifact `Sekat-emulator-API36`.
+[Sekat Emulator](.github/workflows/emulator.yml) dijalankan untuk push kode ke main atau secara manual. [Skrip runner](.github/scripts/emulator.sh) menjalankan [tujuh tahap](app/src/androidTest/java/id/sekat/app/WebViewJourneyTest.kt) berurutan dengan force-stop, tanpa instal ulang atau penghapusan data global. Lihat D12. Periksa SHA dan artifact `Sekat-emulator-API36`.
 
 1. Buka dashboard, tulis dan baca cookie persisten, localStorage, IndexedDB dan Cache Storage pada origin yang sama. Pindah sepuluh kali. Uji frame Live dan ketukan menuju fullscreen tanpa reload. Ganti nama A.
-2. Buka proses baru, baca kembali kedua profil. Batalkan lalu konfirmasi hapus A saat preview aktif. Pastikan tab dan frame A hilang dan B masih utuh.
-3. Setelah restart kedua, cek daftar profil WebView, buat ulang A dengan UUID baru, pastikan penyimpanan kosong dan periksa B lagi.
+2. Daftarkan service worker A dan B, uji pesan dan isolasi scope. Uji persetujuan lokasi A dan penolakan B, balik keputusan sesudah restart, lalu cabut izin Android dan pastikan dua permintaan ditolak.
+3. Buka proses baru, baca kembali kedua profil. Batalkan lalu konfirmasi hapus A saat preview aktif. Pastikan tab dan frame A hilang dan B masih utuh.
+4. Setelah restart berikutnya, cek daftar profil WebView, buat ulang A dengan UUID baru, pastikan penyimpanan kosong dan periksa B lagi.
+
+**Riwayat 4765258 sebelum penambahan pengujian lokasi dan service worker** — Tiga tahap di atas lulus pada AVD Pixel 6, Android API 36 x86_64, RAM 3.072 MiB, com.google.android.webview 133.0.6943.137. [Laporan dan dua gambar](https://github.com/pandjiSTR/sekat/actions/runs/52100855559/artifacts/17972647653). Logo dan dua avatar terlihat pada dashboard. Dekode Coil menggunakan bitmap perangkat lunak di proses tes untuk memastikan gambar terbaca oleh Canvas. Preview menampilkan halaman uji. Data lokal dilayani pada origin yang sama lewat intersepsi respons tes. Pengujian tidak menggunakan akun, jaringan Muse.ai atau perangkat fisik. Matriks HP tetap terbuka.
 
 ## Cara memakai prototipe
 

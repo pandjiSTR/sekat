@@ -59,7 +59,7 @@ exercise() {
   else
     report "- FAIL · $method"
     grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|Process crashed' "$result" | head -24 || true
-    exit 1
+    return 1
   fi
 }
 exercise isolateAndSwitch
@@ -67,6 +67,23 @@ for shot in dashboard preview; do
   adb exec-out run-as "$package" cat "cache/$shot.png" > "evidence/$shot.png"
   file "evidence/$shot.png" | grep -q 'PNG image data'
 done
+failed=0
+exercise serviceWorkers || failed=1
+permission=android.permission.ACCESS_COARSE_LOCATION
+adb shell pm grant "$package" "$permission"
+adb shell cmd location set-location-enabled true
+# Supply emulator GPS fixes only. Never print or collect coordinates from WebView.
+while adb emu geo fix 0.1 0.1 >/dev/null; do sleep 2; done &
+gps=$!
+trap 'kill "$gps" "$emulator_pid" 2>/dev/null || true' EXIT
+exercise locationIsolation || failed=1
+exercise locationReversed || failed=1
+kill "$gps"
+trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+adb shell pm revoke "$package" "$permission"
+adb shell pm set-permission-flags "$package" "$permission" user-fixed
+exercise locationRevoked || failed=1
+test "$failed" = 0
 exercise restartAndErase
 exercise replaceAndVerify
-report "- Three instrumentation runs passed on the same installation."
+report "- Seven instrumentation runs passed on the same installation."

@@ -107,6 +107,10 @@ Basis data baru hanya mengimpor UUID, nama, slot dan avatar profil aktif pada pe
 
 27 Desember 2026. Pisahkan workflow emulator dari build debug. Gunakan AVD API 36 sekali pakai dengan KVM di runner GitHub. Jalankan tiga metode instrumentasi pada satu instalasi dengan penghentian proses di antaranya. Setiap pemanggilan harus melaporkan satu tes lulus. Gunakan origin HTTPS sintetis yang sama lewat navigasi WebView dan respons lokal dari shouldInterceptRequest di APK tes, tanpa akun atau lalu lintas ke situs nyata. Bukti hanya berupa hasil per tahap, identitas build dan penyedia WebView, gambar beranda awal serta frame uji. Pertahankan FLAG_SECURE. Tes ini tidak membuktikan login, transport TLS, penghapusan fisik disk atau perilaku HP.
 
+## D13 · Isolasi service worker dan izin lokasi
+
+Gunakan dua skrip berbeda pada origin dan scope yang sama di WebView emulator. Periksa daftar registrasi dan identitas pekerja aktif dengan MessageChannel. Izin Android berlaku untuk seluruh aplikasi. Persetujuan situs diperiksa per dokumen aktif dan tidak disimpan. Uji dua arah dengan GPS emulator lalu cabut izin Android dan periksa penolakan. Jangan catat koordinat atau beri izin lokasi presisi.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

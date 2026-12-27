@@ -7,6 +7,47 @@
 Sekat · Uji WebView
 <script>
   window.touches = 0
+  async function inspectWorker(owner, install) {
+    window.workerResult = 'pending'
+    try {
+      const sw = navigator.serviceWorker
+      const scope = location.origin + '/isolated/'
+      if (install) {
+        if ((await sw.getRegistrations()).length !== 0) throw Error()
+        const reg = await sw.register('/worker-' + owner + '.js', {scope})
+        const worker = reg.installing || reg.waiting || reg.active
+        if (worker.state !== 'activated') await new Promise((resolve, reject) => {
+          worker.onstatechange = () => {
+            if (worker.state === 'activated') resolve()
+            if (worker.state === 'redundant') reject(Error())
+          }
+        })
+      }
+      const entries = await sw.getRegistrations()
+      if (!owner) {
+        window.workerResult = entries.length === 0 ? 'passed' : 'unexpected registration'
+        return
+      }
+      const reg = entries[0]
+      if (entries.length !== 1 || reg.scope !== scope ||
+          reg.active?.scriptURL !== location.origin + '/worker-' + owner + '.js') throw Error()
+      const channel = new MessageChannel()
+      channel.port1.onmessage = event => {
+        window.workerResult = event.data === owner ? 'passed' : 'wrong worker'
+        channel.port1.close()
+      }
+      reg.active.postMessage('identify', [channel.port2])
+    } catch (error) {
+      window.workerResult = error.name
+    }
+  }
+  function requestLocation() {
+    window.locationResult = 'pending'
+    navigator.geolocation.getCurrentPosition(
+      () => { window.locationResult = 'granted' },
+      error => { window.locationResult = ['unknown', 'denied', 'unavailable', 'timeout'][error.code] },
+      {timeout: 18000, maximumAge: 0})
+  }
   window.addEventListener('pointerdown', () => window.touches++)
   window.addEventListener('click', () => window.touches++)
   function request(op) {

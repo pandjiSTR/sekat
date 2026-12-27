@@ -1,7 +1,7 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 27 Desember 2026
-- **Tahap saat ini** — Fase 0. [CI WebView 52097437254](https://github.com/pandjiSTR/sekat/actions/runs/52097437254) lulus pada [8f61ccd](https://github.com/pandjiSTR/sekat/commit/8f61ccd0b0782f61ead5cdf191f19a8c18aecacb) di main. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52097437254/artifacts/17970963502) 28,76 MiB tersedia hingga 3 Januari 2027 pukul 17.52 WIB.
+- **Tahap saat ini** — Fase 0. [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52100855559) dan [Android](https://github.com/pandjiSTR/sekat/actions/runs/52100855374) lulus pada 4765258 di main. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972766293) 28,76 MiB tersedia hingga 3 Januari 2027 pukul 18.22 WIB.
 - **Langkah berikutnya** — Uji versi penyedia WebView dan dua akun pada HP menurut [matriks fase 0](PHASE0.md).
 
 ## Cara memperbarui
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 20 tes JVM, lint dan APK WebView lulus pada 8f61ccd. HP belum diuji. | Uji dua akun di origin yang sama. |
+| CI dan HP | 20 tes JVM, lint, APK WebView dan tiga tahap emulator lulus pada 4765258. HP belum diuji. | Uji dua akun di origin yang sama. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -32,6 +32,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 - [ ] Konfirmasi status login OAuth secara terpisah. Hasil kueri tidak menunjukkan metode autentikasi.
 
 ### Fase 0 · Eksperimen
+
+- [x] Emulator API 36 — Uji empat penyimpanan A/B, pergantian, restart, preview ke fullscreen, hapus A dan pengganti tanpa memengaruhi B.
 
 - [x] Migrasi kode ke WebView, pemeriksaan fitur dan 20 metode tes JVM. Pemeriksaan teks.
 - [x] Verifikasi CI WebView, SHA, ukuran APK dan laporan.
@@ -79,6 +81,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 27 Des 2026 · Emulator | `4765258617e61ccf18ec95f2f25b57df16e7feb5` / sama | [Emulator 52100855559](https://github.com/pandjiSTR/sekat/actions/runs/52100855559) · [Android 52100855374](https://github.com/pandjiSTR/sekat/actions/runs/52100855374) | Lulus. Checkout, main dan ketiga artifact cocok. 20 tes JVM, lint dan [APK](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972766293) 30.155.645 byte. Tiga tahap instrumentasi lulus dalam job 3 menit 54 detik. [Dashboard dan frame](https://github.com/pandjiSTR/sekat/actions/runs/52100855559/artifacts/17972647653) ditinjau. HP belum diuji. |
 | 27 Des 2026 · Emulator | `1d62c1f9b861bf9bb196229a1d1189dc2363e322` / sama | [Emulator 52100085086](https://github.com/pandjiSTR/sekat/actions/runs/52100085086) · [Android 52100085034](https://github.com/pandjiSTR/sekat/actions/runs/52100085034) | Android dan tiga tahap emulator lulus. Peninjauan gambar dashboard memperlihatkan dua area avatar masih kosong saat direkam. Tambahkan pemeriksaan piksel dan dekode Coil yang kompatibel dengan Canvas di proses tes. |
 | 27 Des 2026 · Emulator | `4e2d95bc495a065509891951acb4dfdefd5c0f58` / sama | [Emulator 52099465483](https://github.com/pandjiSTR/sekat/actions/runs/52099465483) · [Android 52099465447](https://github.com/pandjiSTR/sekat/actions/runs/52099465447) | Android lulus. API 36 dan WebView 133.0.6943.137 terpasang. Tahap pertama timeout saat menunggu dokumen dari loadDataWithBaseURL. Ubah fixture ke respons lokal untuk navigasi HTTPS. |
 | 27 Des 2026 · Emulator | `3f82498ac9099791177fa61808fab1a1b7ba631b` / sama | [Emulator 52099104786](https://github.com/pandjiSTR/sekat/actions/runs/52099104786) · [Android 52099104764](https://github.com/pandjiSTR/sekat/actions/runs/52099104764) | Android lulus. APK instrumentasi terbentuk, emulator gagal menemukan sekat.ini. Tes perangkat belum berjalan. Samakan lokasi AVD pada runner. |
@@ -98,7 +101,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 ## Riwayat sesi
 
-**27 Desember 2026 · Instrumentasi** — Siapkan workflow emulator API 36 dan tiga tahap pengujian WebView. Lihat [D12](DECISIONS.md) dan [skenario](PHASE0.md). Run 52100085086 lulus setelah menyamakan lokasi AVD dan memakai respons lokal saat navigasi. Periksa kembali gambar avatar pada run berikutnya. Verifikasi CI dan HP terpisah.
+**27 Desember 2026 · Instrumentasi** — Siapkan workflow emulator API 36 dan tiga tahap pengujian WebView. Lihat [D12](DECISIONS.md) dan [skenario](PHASE0.md). Run 52100085086 lulus setelah menyamakan lokasi AVD dan memakai respons lokal saat navigasi. Pada 4765258 ketiga tahap kembali lulus. Verifikasi visual menunjukkan logo, dua avatar dan frame sintetis. Pengujian memakai WebView 133.0.6943.137 di API 36. Login Muse.ai, service worker, izin lokasi dan penghapusan fisik disk belum diuji. Verifikasi CI dan HP terpisah.
 
 **27 Desember 2026 · WebView** — Atas permintaan pengguna, ganti GeckoView dengan WebView sistem. Context7 dan referensi AndroidX digunakan untuk memeriksa API. Pemetaan UUID dipasang sebelum konfigurasi, tanpa fallback bersama. Tambah empat tes logika dan pemeriksaan isi APK di runner. GitHub CLI memverifikasi keberhasilan run WebView pertama pada 8f61ccd. Runner memberi pemberitahuan versi Gradle 9.6.0 tertinggal. Pengujian HP belum dilakukan. Periksa juga batasan login ulang, popup dan migrasi pada D11. Tidak ada build lokal.
 

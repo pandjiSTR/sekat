@@ -4,6 +4,10 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 27 Desember 2026 · Isolasi WebView
+
+- Tambah pengujian service worker A/B dengan scope sama, pesan pekerja dan pemeriksaan setelah restart serta penggantian profil. Uji persetujuan dan penolakan lokasi dua arah, lalu pencabutan izin Android.
+
 ### 27 Desember 2026 · Pengujian emulator
 
 - Tambah Sekat Emulator di GitHub Actions untuk menguji profil WebView, penyimpanan lintas proses, ketukan preview dan penghapusan individual. Simpan hasil dan dua gambar sintetis selama tujuh hari.
