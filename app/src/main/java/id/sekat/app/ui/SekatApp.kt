@@ -34,10 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.sekat.app.BrowserModel
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
@@ -57,7 +55,7 @@ private const val EXPAND_MS = 280
 private val cardShape = RoundedCornerShape(20.dp)
 private val previewShape = RoundedCornerShape(12.dp)
 @Composable
-fun SekatApp(model: BrowserModel) {
+fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
     val night = when (model.theme) {
         "dark" -> true
         "light" -> false
@@ -66,8 +64,9 @@ fun SekatApp(model: BrowserModel) {
     MaterialTheme(colorScheme = if (night) dark else light, typography = sekatTypography) {
         var settings by remember { mutableStateOf(false) }
         LaunchedEffect(model.appLocked) { if (model.appLocked) settings = false }
-        val rows by model.profiles.collectAsStateWithLifecycle()
+        val rows by model.profiles.collectAsState()
         val state = rememberLazyGridState()
+        val shortList = rememberScrollState()
         val filters = remember { Filters() }
         val display = model.screen
         val profile = rows.find { it.id == display?.ticket?.tab?.profileId && !it.pending }
@@ -84,10 +83,11 @@ fun SekatApp(model: BrowserModel) {
         }
         Scaffold(snackbarHost = { SnackbarHost(messages) }) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-                if (!model.ready && model.busy) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                if ((!model.ready && model.busy) || (model.ready && rows.isEmpty() && model.profiles.value.isNotEmpty())) {
+                    Text(tr("Memuat profil…", "Loading profiles…"), Modifier.align(Alignment.Center))
                     return@Box
                 }
+                if (model.ready) SideEffect(readyFrame)
                 if (model.appLocked) {
                     Gate(model)
                     return@Box
@@ -96,9 +96,8 @@ fun SekatApp(model: BrowserModel) {
                     Browser(model, display, profile, rows.filterNot(model::locked))
                     SiteDialogs(model.requests, profile.identity())
                 } else {
-                    if (model.monitoring) Monitor(model, rows) {
-                        BrandHeader(model, { settings = true }, false)
-                    } else Dashboard(model, rows, state, filters) { settings = true }
+                    if (model.monitoring) Monitor(model, rows) { settings = true }
+                    else Dashboard(model, rows, state, shortList, filters) { settings = true }
                 }
                 if (settings) Settings(model) { settings = false }
                 if (model.chooseTab) TabDialog(model, rows.filterNot(model::locked))
@@ -110,8 +109,8 @@ fun SekatApp(model: BrowserModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, filters: Filters, settings: () -> Unit) {
-    val grid by model.grid.collectAsStateWithLifecycle()
+private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, shortList: ScrollState, filters: Filters, settings: () -> Unit) {
+    val grid by model.grid.collectAsState()
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf(emptySet<String>()) }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -124,7 +123,9 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
     }
     fun top() {
         selection = emptySet()
-        scope.launch { state.scrollToItem(0) }
+        scope.launch {
+            if (!grid && rows.size <= 4) shortList.scrollTo(0) else state.scrollToItem(0)
+        }
     }
     fun reset() {
         filters.query = ""
@@ -137,10 +138,14 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
     }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        BrandHeader(model, settings, true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Profil", "Profiles"), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-            Text("  ${matches.size}", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Profil", "Profiles"), Modifier.weight(1f, fill = false).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium)
+                Text("  ${matches.size}", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SettingsButton(settings)
+            GridButton(grid, model::toggleGrid)
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(filters.query, { filters.query = it; top() },
@@ -176,7 +181,15 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             Text(if (rows.isEmpty()) tr("Buat profil pertama Anda.", "Create your first profile.") else tr("Tidak ada profil yang cocok.", "No matching profiles."))
             if (rows.isNotEmpty()) TextButton(onClick = ::reset) { Text(tr("Reset filter", "Reset filters")) }
         }
-        LazyVerticalGrid(
+        if (!grid && rows.size <= 4) {
+            Column(Modifier.weight(1f).fillMaxWidth().testTag("profiles").verticalScroll(shortList)
+                .padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (row in matches) key(row.id) {
+                    ProfileCard(model, row, false, selection.isNotEmpty(), row.id in selection,
+                        { toggle(row.id) }, { editing = row.id })
+                }
+            }
+        } else LazyVerticalGrid(
             columns = GridCells.Fixed(if (grid) 2 else 1),
             state = state, modifier = Modifier.weight(1f).fillMaxWidth().testTag("profiles"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -391,8 +404,8 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
     var fresh by remember(frame, selected) {
         mutableStateOf(frame != null && frame.liveFor(selected?.ticket, SystemClock.elapsedRealtime()) > 0)
     }
-    LaunchedEffect(frame, selected) {
-        if (frame != null && selected != null) {
+    if (frame != null && selected != null) {
+        LaunchedEffect(frame, selected) {
             delay(frame.liveFor(selected.ticket, SystemClock.elapsedRealtime()))
             fresh = false
         }
@@ -414,26 +427,24 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
 }
 
 @Composable
-private fun BrandHeader(model: BrowserModel, settings: () -> Unit, showGrid: Boolean) {
-    val grid by model.grid.collectAsStateWithLifecycle()
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SekatLogo(background = MaterialTheme.colorScheme.background)
-        Spacer(Modifier.width(8.dp))
-        Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-        IconButton(onClick = settings) {
-            Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
-        }
-        if (showGrid) IconButton(onClick = model::toggleGrid) {
-            val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
-            val ink = MaterialTheme.colorScheme.onBackground
-            Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
-                val step = size.width / 2
-                for (r in 0..1) for (c in 0..1) {
-                    val w = if (grid) (if (c == 0) .22f else .66f) else .43f
-                    val x = if (grid && c == 1) .34f else c * .57f
-                    drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
-                        Size(size.width * w, step * .74f), CornerRadius(3f))
-                }
+internal fun SettingsButton(settings: () -> Unit) {
+    IconButton(onClick = settings) {
+        Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
+    }
+}
+
+@Composable
+private fun GridButton(grid: Boolean, toggle: () -> Unit) {
+    IconButton(onClick = toggle) {
+        val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
+        val ink = MaterialTheme.colorScheme.onBackground
+        Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
+            val step = size.width / 2
+            for (r in 0..1) for (c in 0..1) {
+                val w = if (grid) (if (c == 0) .22f else .66f) else .43f
+                val x = if (grid && c == 1) .34f else c * .57f
+                drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
+                    Size(size.width * w, step * .74f), CornerRadius(3f))
             }
         }
     }

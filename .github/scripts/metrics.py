@@ -8,7 +8,7 @@ from pathlib import Path
 rows = [dict(re.findall(r"(\w+)=([0-9.E+-]+|NA)", line))
         for line in Path(sys.argv[1]).read_text().splitlines()]
 
-for key in ("ready_ms", "warm_ms"):
+for key in ("plain_ms", "ready_ms", "warm_ms"):
     values = sorted(int(row[key]) for row in rows if key in row)
     if len(values) != 10:
         raise SystemExit(f"Missing {key} samples")
@@ -18,6 +18,11 @@ for key in ("ready_ms", "warm_ms"):
 frames = next(row for row in rows if "frames" in row)
 print(f"- frames={int(frames['frames'])} missed={int(frames['missed_deadline'])} "
       f"lost={int(frames['callbacks_dropped'])}")
+for phase in ("expand", "full"):
+    key = phase + "_frames"
+    motion = next(row for row in rows if key in row)
+    print(f"- {key}={motion[key]} late={motion['late']} dropped={motion['dropped']} "
+          f"avg_us={motion['avg_us']} ui_us={motion['ui_us']}")
 loads = [row for row in rows if "pages" in row]
 if [int(item["pages"]) for item in loads] != [1, 3, 5]:
     raise SystemExit("Expected all three monitor loads")

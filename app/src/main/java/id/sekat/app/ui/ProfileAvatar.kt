@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import android.content.res.Configuration
@@ -76,7 +76,7 @@ fun AvatarSelector(selectedKey: String?, onSelect: (String) -> Unit, modifier: M
                     Modifier.size(64.dp).clip(CircleShape)
                         .selectable(selected, role = Role.RadioButton, onClick = { onSelect(avatar.key) })
                         .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
-                        .padding(5.dp).scale(scale),
+                        .padding(5.dp).graphicsLayer { scaleX = scale; scaleY = scale },
                     resources.getString(avatar.label)
                 )
             }

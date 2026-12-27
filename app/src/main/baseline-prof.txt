@@ -1,0 +1,15 @@
+Lid/sekat/app/MainActivity;
+Lid/sekat/app/BrowserModel;
+Lid/sekat/app/data/Profile;
+Lid/sekat/app/ui/SekatAppKt;
+Lid/sekat/app/ui/ProfileAvatarKt;
+Lid/sekat/app/ui/SettingsKt;
+HSPLid/sekat/app/MainActivity**->**(**)**
+HSPLid/sekat/app/BrowserModel**->**(**)**
+HSPLid/sekat/app/data/Profile**->**(**)**
+HSPLid/sekat/app/ui/SekatAppKt**->**(**)**
+HSPLid/sekat/app/ui/SettingsKt**->**(**)**
+HSPLid/sekat/app/ui/ProfileAvatarKt**->**(**)**
+HPLid/sekat/app/ui/RendererKt**->**(**)**
+HPLid/sekat/app/ui/BrowserKt**->**(**)**
+HPLid/sekat/app/browser/SessionManager**->**(**)**

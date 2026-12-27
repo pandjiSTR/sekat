@@ -4,6 +4,12 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 28 Desember 2026 · Optimasi tampilan
+
+- Hilangkan logo dan nama aplikasi dari kiri atas Profil dan Monitor. Pindahkan tombol ke baris judul.
+- Paralelkan pemuatan awal, sederhanakan daftar pendek, gunakan kembali wadah WebView dan tunda capture selama transisi.
+- Tambahkan R8, Baseline Profile, pengukuran startup dengan dan tanpa profil ART serta statistik frame ekspansi dan fullscreen pada CI.
+
 ### 28 Desember 2026 · Fase 2 dan 3
 
 - Tambah Monitor persisten, Fokus, Tumpuk, Kisi, kontrol jeda, hitungan Live dan Snapshot serta transisi preview.

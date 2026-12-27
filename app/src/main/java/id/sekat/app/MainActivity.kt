@@ -9,8 +9,6 @@ import android.hardware.biometrics.BiometricPrompt
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import android.os.SystemClock
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -58,17 +56,25 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
-        setContent {
-            SekatApp(model)
-            if (model.ready) LaunchedEffect(Unit) {
-                withFrameNanos { }
-                reportFullyDrawn()
-                if (BuildConfig.BUILD_TYPE == "benchmark") {
-                    val elapsed = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                    android.util.Log.i("SekatTiming", "ready_ms=$elapsed")
-                }
+        val browser = model
+        setContent { SekatApp(browser, ::readyFrame) }
+    }
+
+    private var reported = false
+
+    private fun readyFrame() {
+        if (reported) return
+        reported = true
+        val decor = window.decorView
+        val committed = Runnable {
+            if (BuildConfig.BUILD_TYPE == "startup" || BuildConfig.BUILD_TYPE == "benchmark") {
+                val elapsed = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+                android.util.Log.i("SekatTiming", "ready_ms=$elapsed")
             }
+            reportFullyDrawn()
         }
+        if (decor.isHardwareAccelerated) decor.viewTreeObserver.registerFrameCommitCallback(committed)
+        else decor.postOnAnimation(committed)
     }
 
     override fun onStart() {

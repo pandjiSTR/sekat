@@ -30,9 +30,12 @@ private val gridKey = booleanPreferencesKey("grid")
 data class Display(val ticket: Ticket, val page: WebPage, val fullscreen: Boolean)
 
 class BrowserModel(private val app: Application) : AndroidViewModel(app), ComponentCallbacks2 {
-    private val database = Room.databaseBuilder(app, ProfileDatabase::class.java, "webview-profiles.db")
-        .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
-    private val dao = database.profiles()
+    private val store = lazy {
+        Room.databaseBuilder(app, ProfileDatabase::class.java, "webview-profiles.db")
+            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
+    }
+    private val database by store
+    private val dao get() = database.profiles()
     private val engine = BrowserEngine()
     private val capabilities = viewModelScope.async(Dispatchers.Default) { engine.supported }
     var supported by mutableStateOf(false)
@@ -43,13 +46,15 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     private var revision by mutableIntStateOf(0)
     private val rows = MutableStateFlow<List<Profile>>(emptyList())
     val profiles = rows.asStateFlow()
-    val grid = app.preferences.data.map { it[gridKey] ?: false }
-        .catch { if (it is IOException) emit(false) else throw it }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val gridMode = MutableStateFlow(false)
+    val grid = gridMode.asStateFlow()
 
     fun toggleGrid() {
         viewModelScope.launch {
-            try { app.preferences.edit { it[gridKey] = !(it[gridKey] ?: false) } }
+            try {
+                val prefs = app.preferences.edit { it[gridKey] = !(it[gridKey] ?: false) }
+                gridMode.value = prefs[gridKey] == true
+            }
             catch (_: IOException) { report(tr("Pilihan tampilan gagal disimpan.", "Could not save display mode.")) }
         }
     }
@@ -251,14 +256,14 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         return visible && shown.fullscreen && shown.page === page && sessions.accepts(shown.ticket)
     }
 
-    private fun write(onSaved: () -> Unit = {}, operation: suspend () -> Unit) {
+    private fun write(onSaved: () -> Unit = {}, startup: Boolean = false, operation: suspend () -> Unit) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try {
                 operation()
-                val records = dao.all()
-                monitorIds = dao.monitored().toSet()
+                val (records, members) = if (startup) initialize() else dao.all() to dao.monitored()
+                monitorIds = members.toSet()
                 rows.value = records.filter { it.slot != null }
                 for (item in rows.value) sessions.pin(Tab(item.id), item.pinned && !item.pending && !locked(item))
                 ready = true
@@ -274,23 +279,31 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         }
     }
 
-    fun start() = write {
+    fun start() = write(startup = true) {}
+
+    private suspend fun initialize() = coroutineScope {
+        val data = async(Dispatchers.IO) { initialRows() to dao.monitored() }
         val prefs = app.preferences.data.first()
         applyPreferences(prefs)
+        gridMode.value = prefs[gridKey] == true
         requiresUnlock = prefs[lockKey] == true
         appLocked = requiresUnlock
+        val loaded = data.await()
+        supported = capabilities.await()
+        if (supported) loaded.first.filter { it.pending }.forEach { clearContext(it) }
+        loaded
+    }
+
+    private suspend fun initialRows(): List<Profile> {
+        if (dao.initialized()) return dao.all()
         // Read only active identities on the first in-place upgrade. Gecko's cleanup journal
         // and site data belong to the old engine and must never be processed by ProfileStore.
-        val previous = if (!dao.initialized() && withContext(Dispatchers.IO) {
-                app.getDatabasePath("profiles.db").exists()
-            }) {
+        val previous = if (app.getDatabasePath("profiles.db").exists()) {
             val old = Room.databaseBuilder(app, ProfileDatabase::class.java, "profiles.db")
                 .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
             try { old.profiles().all() } finally { old.close() }
         } else emptyList()
-        val profiles = dao.initialize(previous)
-        supported = capabilities.await()
-        if (supported) profiles.filter { it.pending }.forEach { clearContext(it) }
+        return dao.initialize(previous)
     }
 
     private fun available(id: String) = rows.value.any { it.id == id && !it.pending && !locked(it) }
@@ -554,6 +567,6 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         requests.cancel()
         sessions.tabs.forEach(sessions::release)
         frames.clear()
-        database.close()
+        if (store.isInitialized()) database.close()
     }
 }

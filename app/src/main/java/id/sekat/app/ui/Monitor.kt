@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 @Composable
-fun Monitor(model: BrowserModel, rows: List<Profile>, header: @Composable () -> Unit) {
+fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val members = remember(rows, model.monitorIds) {
         rows.filter { it.id in model.monitorIds && !it.pending }.sortedByDescending { it.pinned }
     }
@@ -66,8 +66,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, header: @Composable () -> 
         else snapshots++
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        header()
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Monitor", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 Text("$live Live · $snapshots Snapshot · ${members.size} " + tr("profil", "profiles"),
@@ -76,6 +75,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, header: @Composable () -> 
             if (members.isNotEmpty()) TextButton(onClick = { model.pause(!model.paused) }) {
                 Text(if (model.paused) tr("Lanjutkan", "Resume") else tr("Jeda", "Pause"))
             }
+            SettingsButton(settings)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("focus" to tr("Fokus", "Focus"), "stack" to tr("Tumpuk", "Stack"),

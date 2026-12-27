@@ -20,6 +20,31 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 
 Pengujian tidak menyalin data akun. Hanya gambar sintetis, hasil numerik, laporan lint dan tes serta APK debug yang menjadi artifact. Emulator tidak menghasilkan bukti konsumsi fisik. Callback visual adalah perkiraan kesiapan frame, bukan pengukuran panel layar.
 
+## Protokol optimasi setelah 32780b4
+
+Bandingkan dua instalasi bersih dari varian startup dengan R8. Ukur masing-masing 10 kali sejak awal proses sampai frame dashboard dengan profil siap dikirim untuk ditampilkan. `plain_ms` memakai instalasi biasa. `ready_ms` memakai [Baseline Profile](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure) bawaan APK dengan verifikasi ART speed-profile. Sampel pertama mencakup inisialisasi data. Varian benchmark untuk instrumentasi tanpa minifikasi memakai profil ART yang sama dari sumbernya. Ukur transisi selama sepuluh ekspansi dan sepuluh pembukaan fullscreen memakai jam Android dan skala animasi 1. Bedakan frame transisi dari statistik perpindahan hangat. Protokol lama mengatur skala animasi ke 0 dan mengukur startup dengan callback Compose.
+
+## Hasil 28 Desember 2026
+
+Commit [32780b4](https://github.com/pandjiSTR/sekat/commit/32780b4884ecdf10759b6505ec1a229ab22777be) cocok dengan kedua checkout dan keempat artifact. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52149666280) berhasil merakit debug dan release. APK debug berukuran 32.391.948 byte. Semua 28 tes JVM lulus. Lint menghasilkan 0 galat dan 11 peringatan terkait target SDK, versi dependensi dan direktori ikon v26.
+
+[Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52149666294) menjalankan 12 tahap fungsional pada satu instalasi. Seluruhnya lulus, termasuk isolasi service worker, izin lokasi dua arah dan pencabutan izin OS. Dua profil digunakan untuk uji isolasi. Uji 50 profil mencakup pembuatan dan pemulihan metadata. Tangkapan layar Monitor memperlihatkan dua pratinjau berbeda. AVD memakai profil Pixel 6 API 36 x86_64, RAM 3072 MiB dan WebView 133.0.6943.137.
+
+| Pengukuran pada AVD terpisah | Sampel | Median | p95 | Target awal |
+|---|---:|---:|---:|---:|
+| Awal proses sampai dashboard siap | 10 | 2043 ms | 4068 ms | <1500 ms |
+| Pergantian sesi hangat sampai callback visual | 10 | 223 ms | 268 ms | <350 ms |
+
+Sebanyak 25 dari 29 frame terukur melewati tenggat. Tidak ada callback yang hilang. Keberhasilan job hanya memastikan pengukuran berjalan lengkap. Startup melampaui target. Periksa waktu inisialisasi WebView dan Room serta biaya komposisi dan pengambilan frame dengan trace saat membuka dashboard, memperbesar kartu dan berpindah ke fullscreen. Ulangi pada HP kelas menengah sebelum memutuskan kelayakan rilis.
+
+| Halaman Live | Durasi | PSS aplikasi (KiB) | PSS proses WebView (KiB) | Total (KiB) | Estimasi UID aplikasi (mAh) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 20.006 ms | 96.880 | 72.471 | 169.351 | 0,000857 |
+| 3 | 20.005 ms | 132.451 | 112.429 | 244.880 | 0,00114 |
+| 5 | 20.006 ms | 120.408 | 137.214 | 257.622 | 0,00117 |
+
+PSS mencakup proses WebView cadangan pada AVD. Estimasi UID aplikasi tidak mencakup seluruh biaya renderer. Pertahankan batas tiga halaman pada aplikasi biasa sampai ada bukti daya dan memori di HP.
+
 ## Verifikasi sebelum distribusi
 
 - Pada HP kelas menengah, ulangi alur [dua akun](PHASE0.md), autentikasi berhasil, gagal, batal dan terkunci setelah aplikasi masuk latar. Periksa recent apps, restart, rotasi, izin, pemilih dokumen, logout situs, jaringan dan penghapusan data. Indikasi logout terbatas pada jalur logout yang dikenali atau HTTP 401 dokumen utama.

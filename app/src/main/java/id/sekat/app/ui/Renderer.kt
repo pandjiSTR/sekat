@@ -31,7 +31,8 @@ import id.sekat.app.BrowserModel
 import id.sekat.app.Display
 import id.sekat.app.browser.Tab
 import kotlinx.coroutines.delay
-import android.webkit.WebView
+import id.sekat.app.browser.WebPage
+import androidx.compose.ui.layout.onPlaced
 
 private class PageHost @JvmOverloads constructor(context: Context, private val interactive: Boolean = false) : FrameLayout(context) {
     init {
@@ -43,6 +44,15 @@ private class PageHost @JvmOverloads constructor(context: Context, private val i
         }
     }
 
+    private var page: WebPage? = null
+
+    fun show(next: WebPage?) {
+        if (page === next) return
+        page?.detach(this)
+        page = next
+        next?.attach(this, interactive)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent) = interactive && super.dispatchTouchEvent(event)
     override fun dispatchGenericMotionEvent(event: MotionEvent) =
         interactive && super.dispatchGenericMotionEvent(event)
@@ -50,36 +60,30 @@ private class PageHost @JvmOverloads constructor(context: Context, private val i
 
 @Composable
 fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifier) {
-    key(display.ticket) {
-        var target by remember { mutableStateOf<WebView?>(null) }
+    key(display.fullscreen) {
         AndroidView(
             modifier = modifier,
-            factory = { context ->
-                PageHost(context, display.fullscreen).also {
-                    display.page.attach(it, display.fullscreen)
-                    target = display.page.session
-                }
-            },
+            factory = { context -> PageHost(context, display.fullscreen) },
+            update = { host -> host.show(display.page) },
             onReset = null,
-            onRelease = { host ->
-                target = null
-                display.page.detach(host)
-            },
+            onRelease = { host -> host.show(null) },
         )
-        val owner = LocalLifecycleOwner.current
-        LaunchedEffect(target, owner, model, display) {
-            if (!display.ticket.tab.main) return@LaunchedEffect
-            val view = target ?: return@LaunchedEffect
-            val bounds = Rect()
-            var waiting = false
-            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    if (!waiting && view.getGlobalVisibleRect(bounds)) {
-                        waiting = true
-                        model.capture(display, view) { waiting = false }
-                    }
-                    delay(if (display.fullscreen) 2200L else 900L)
+    }
+    if (!display.ticket.tab.main) return
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, model, display) {
+        val view = display.page.session
+        val bounds = Rect()
+        var waiting = false
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Do not ask Chromium for a software draw during the transition.
+            if (!model.reduced) delay(if (display.fullscreen) 400L else 300L)
+            while (true) {
+                if (!waiting && view.getGlobalVisibleRect(bounds)) {
+                    waiting = true
+                    model.capture(display, view) { waiting = false }
                 }
+                delay(if (display.fullscreen) 2200L else 900L)
             }
         }
     }
@@ -120,28 +124,32 @@ fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier,
 fun PreviewTransition(model: BrowserModel, display: Display?) {
     val (tab, start) = model.transitionFrom ?: return
     val forward = display?.fullscreen == true
+    var finished by remember(tab, forward) { mutableStateOf(false) }
+    if (finished) return
     val frame = model.snapshot(tab)
-    var container by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val usable = frame != null && !model.reduced && !start.isEmpty &&
+        (if (forward) display?.ticket?.tab == tab else model.preview(tab) != null || tab in model.previewBounds)
     val progress = remember(tab, forward) { Animatable(if (forward) 0f else 1f) }
-    LaunchedEffect(tab, forward, container) {
-        if (container == null) return@LaunchedEffect
-        if (!model.reduced && frame != null) progress.animateTo(if (forward) 1f else 0f, tween(350))
+    LaunchedEffect(tab, forward, usable) {
+        if (usable) progress.animateTo(if (forward) 1f else 0f, tween(350))
+        finished = true
         if (!forward) model.transitionFrom = null
     }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { container = it.boundsInRoot() }) {
-        val end = container ?: return@Box
-        if (frame == null || model.reduced || end.isEmpty || start.isEmpty ||
-            (forward && display?.ticket?.tab != tab) ||
-            (!forward && model.preview(tab) == null && tab !in model.previewBounds)) return@Box
-        Image(frame.pixels.asImageBitmap(), null, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                val t = progress.value
-                transformOrigin = TransformOrigin(0f, 0f)
-                scaleX = t + (1f - t) * start.width / end.width
-                scaleY = t + (1f - t) * start.height / end.height
-                translationX = (start.left - end.left) * (1f - t)
-                translationY = (start.top - end.top) * (1f - t)
-                alpha = (1f - t).times(4f).coerceIn(0f, 1f)
-            }.background(MaterialTheme.colorScheme.surface))
-    }
+    if (!usable || frame == null) return
+    var container by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    Image(frame.pixels.asImageBitmap(), null, contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize().onPlaced { container = it.boundsInRoot() }.graphicsLayer {
+            val end = container
+            if (end.isEmpty) {
+                alpha = 0f
+                return@graphicsLayer
+            }
+            val t = progress.value
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = t + (1f - t) * start.width / end.width
+            scaleY = t + (1f - t) * start.height / end.height
+            translationX = (start.left - end.left) * (1f - t)
+            translationY = (start.top - end.top) * (1f - t)
+            alpha = ((1f - t) * 4f).coerceIn(0f, 1f)
+        }.background(MaterialTheme.colorScheme.surface))
 }

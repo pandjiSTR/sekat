@@ -40,32 +40,28 @@ test "$booted" = 1
 adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-  adb shell settings put global "$scale" 0
+  if [[ "$VARIANT" == benchmark ]]; then value=1; else value=0; fi
+  adb shell settings put global "$scale" "$value"
 done
 adb shell svc wifi disable
 adb shell svc data disable
 provider=$(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')
 report "- $provider"
-adb install -t "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
-adb install -t "app/build/outputs/apk/androidTest/$VARIANT/app-$VARIANT-androidTest.apk"
 package=id.sekat.app
-exercise() {
-  local method="$1" result="$RUNNER_TEMP/instrumentation.txt"
-  shift
-  adb shell am force-stop "$package"
-  # am instrument can exit zero after an assertion failure. Require exactly one pass.
-  if adb shell am instrument -w "$@" -e class "$package.WebViewJourneyTest#$method" \
-      "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" &&
-      grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
-    report "- PASS · $method"
-  else
-    report "- FAIL · $method"
-    grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|Process crashed' "$result" | head -24 || true
-    return 1
-  fi
+install_suite() {
+  adb install -t "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+  adb install -t "app/build/outputs/apk/androidTest/$VARIANT/app-$VARIANT-androidTest.apk"
 }
-if [[ "$VARIANT" == benchmark ]]; then
-  adb shell dumpsys battery unplug
+apply_profile() {
+  adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE \
+    "$package/androidx.profileinstaller.ProfileInstallReceiver" | tee "$RUNNER_TEMP/profile-status"
+  grep -Eq 'result=1[[:space:]]*$' "$RUNNER_TEMP/profile-status"
+  adb shell am force-stop "$package"
+  adb shell cmd package compile -f -m speed-profile "$package" | grep -F 'Success'
+  adb shell pm art dump "$package" | grep -F 'status=speed-profile'
+}
+cold_starts() {
+  local key="$1" timing
   for launch in {1..10}; do
     adb shell am force-stop "$package"
     adb logcat -c
@@ -77,10 +73,41 @@ if [[ "$VARIANT" == benchmark ]]; then
       sleep 0.2
     done
     test -n "$timing"
-    echo "$timing" >> "$RUNNER_TEMP/timings"
+    echo "$key=${timing#*=}" | tee -a "$RUNNER_TEMP/timings"
   done
+}
+exercise() {
+  local method="$1" result="$RUNNER_TEMP/instrumentation.txt"
+  local suite=WebViewJourneyTest
+  if [[ "$method" == transitions ]]; then suite=MotionTest; fi
+  shift
+  adb shell am force-stop "$package"
+  # am instrument can exit zero after an assertion failure. Require exactly one pass.
+  if adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
+      "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" &&
+      grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
+    report "- PASS · $method"
+  else
+    report "- FAIL · $method"
+    grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|MotionTest.kt|Process crashed' "$result" | head -24 || true
+    return 1
+  fi
+}
+if [[ "$VARIANT" == benchmark ]]; then
+  adb shell dumpsys battery unplug
+  adb install -t app/build/outputs/apk/startup/app-startup.apk
+  cold_starts plain_ms
+  adb uninstall "$package"
+  adb install -t app/build/outputs/apk/startup/app-startup.apk
+  apply_profile
+  cold_starts ready_ms
+  adb uninstall "$package"
+  install_suite
+  apply_profile
   exercise warmSwitches
   grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
+  exercise transitions
+  grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" | tee -a "$RUNNER_TEMP/timings"
   for size in 1 3 5; do
     exercise monitorLoad -e pages "$size"
     grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" | tee -a "$RUNNER_TEMP/timings"
@@ -90,6 +117,7 @@ if [[ "$VARIANT" == benchmark ]]; then
   exit 0
 fi
 test "$VARIANT" = debug
+install_suite
 exercise isolateAndSwitch
 for shot in dashboard preview; do
   adb exec-out run-as "$package" cat "cache/$shot.png" > "evidence/$shot.png"

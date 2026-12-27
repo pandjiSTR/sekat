@@ -123,6 +123,10 @@ Gunakan dua skrip berbeda pada origin dan scope yang sama di WebView emulator. P
 
 Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. Pisahkan varian benchmark dari debug dan release biasa. Gunakan AVD khusus tanpa jaringan dan data pengguna. Hanya varian ukur memiliki batas lima halaman. Tidak ada signing produksi, publikasi atau perubahan visibilitas. Bukti HP tetap dibutuhkan untuk evaluasi publik. Lihat [BETA.md](BETA.md).
 
+## D17 · Dashboard, transisi dan pengukuran
+
+28 Desember 2026. Atas permintaan pengguna hilangkan merek di kiri atas dari Profil dan Monitor. Pertahankan ikon launcher dan identitas di tengah layar kunci. Baca Room, preferensi dan kemampuan WebView secara paralel sebelum interaksi. Gunakan R8 untuk release dan varian startup yang ditandatangani sementara di CI. Bandingkan instalasi biasa dengan Baseline Profile terpasang menggunakan commit frame pertama yang berisi data. Jalankan pengukuran interaksi pada benchmark tanpa minifikasi agar tes bisa mengakses model langsung. Ukur expand dan fullscreen melalui jam Android dengan animasi skala 1. Profil ART tidak mengubah konteks WebView.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

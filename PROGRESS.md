@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 28 Desember 2026
-- **Tahap saat ini** — Fase 3, kandidat beta internal. Monitor, proteksi dan pengukuran sudah diimplementasikan. [Run emulator 5797948](https://github.com/pandjiSTR/sekat/actions/runs/52148586809) lulus. Build Android memerlukan koreksi lint.
-- **Langkah berikutnya** — Periksa kedua workflow setelah cleanup. Lengkapi uji HP sesuai [BETA.md](BETA.md).
+- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Kedua workflow lulus di `32780b4`. Belum siap untuk distribusi publik.
+- **Langkah berikutnya** — Telusuri startup dan keterlambatan frame. Lengkapi pengukuran dan uji HP sesuai [BETA.md](BETA.md).
 
 ## Cara memperbarui
 
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 23 tes JVM, lint, APK WebView dan sepuluh tahap emulator lulus pada 3c1a217. HP belum diuji. | Uji dua akun di origin yang sama. |
+| CI dan HP | 28 tes JVM, lint, build debug dan release serta 12 tahap emulator lulus pada 32780b4. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -71,16 +71,19 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 ### Fase 2 · Pemantauan
 
 - [x] 2A — Kartu expanded, Focus, Stack, Grid, perubahan fokus, pause dan hitungan seluruh anggota.
-- [ ] 2B — Tes deterministik kapasitas, pin, timeout, batas cache, callback terlambat, lock dan penghapusan.
-- [x] 2C — Bandingkan PSS dan estimasi mAh UID pada AVD dengan 1, 3 dan 5 halaman hidup di 5797948.
+- [x] 2B — Tes deterministik kapasitas, pin, timeout, batas cache, callback terlambat, lock dan penghapusan.
+- [x] 2C — Bandingkan PSS dan estimasi mAh UID pada AVD dengan 1, 3 dan 5 halaman hidup di 5797948 dan 32780b4.
 - [ ] 2C — Ulangi konsumsi baterai pada HP fisik.
 
 ### Fase 3 · Beta publik
 
+- [x] 3A–3B — Uji preferensi tampilan, pergantian bahasa dan pemblokiran akses serta pratinjau terlindungi pada AVD.
+- [x] 3C — Catat 10 sampel startup, 10 perpindahan dan statistik frame pada varian benchmark di AVD.
+
 - [ ] 3A — Verifikasi tema, dua bahasa, gerak, font, aksesibilitas, launcher dan avatar pada HP.
 - [ ] 3B — Periksa kunci, recent apps, backup, izin, pembersihan data, keamanan engine, privasi dan signing.
 - [ ] 3C — Catat median, p95 dan frame lambat dari pengukuran release sesuai PRD bagian 6.
-- [ ] Tinjau kesiapan beta dan dokumentasikan risiko tersisa. Distribusi memerlukan keputusan terpisah.
+- [x] Tinjau kesiapan beta dan dokumentasikan risiko tersisa di [BETA.md](BETA.md). Distribusi memerlukan keputusan terpisah.
 
 ## Bukti verifikasi
 
@@ -88,6 +91,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `32780b4884ecdf10759b6505ec1a229ab22777be` / sama | [Emulator 52149666294](https://github.com/pandjiSTR/sekat/actions/runs/52149666294) · [Android 52149666280](https://github.com/pandjiSTR/sekat/actions/runs/52149666280) | Lulus pada API 36 x86_64, 3072 MiB, WebView 133.0.6943.137. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52149666280/artifacts/17992675478) 32.391.948 byte, assembleRelease, [28 tes dan lint](https://github.com/pandjiSTR/sekat/actions/runs/52149666280/artifacts/17992321260), [12 skenario](https://github.com/pandjiSTR/sekat/actions/runs/52149666294/artifacts/17992706007) dan [benchmark](https://github.com/pandjiSTR/sekat/actions/runs/52149666294/artifacts/17991373414). Target startup terlewat. Lihat [BETA.md](BETA.md). |
 | 28 Des 2026 · Emulator | `5797948bae3929854b3b31f4f275d5df9d0078f4` / sama | [Emulator 52148586809](https://github.com/pandjiSTR/sekat/actions/runs/52148586809) · [Android 52148586841](https://github.com/pandjiSTR/sekat/actions/runs/52148586841) | 12 tahap perangkat dan benchmark lulus. Build Android gagal pada LocalContextConfigurationRead. Startup median 2269,5 ms, p95 2956 ms. Perpindahan hangat 195/264 ms. 23 dari 27 frame melampaui deadline. Koreksi LocalConfiguration dan tumpangtindihkan pemeriksaan fitur dengan pembacaan Room. |
 | 28 Des 2026 · Emulator | `1c2705bac12ee1be3813b7303ae5f760c27d615f` / sama | [Emulator 52147744701](https://github.com/pandjiSTR/sekat/actions/runs/52147744701) · [Android 52147744675](https://github.com/pandjiSTR/sekat/actions/runs/52147744675) | Compilation APK berhasil. Lint gagal pada indentasi BrandHeader. Uji Monitor timeout saat membandingkan piksel tengah dan pengukuran gagal memastikan kesegaran frame setelah 20 detik. Periksa warna margin dan biarkan jam Compose bergerak selama sampel. |
 | 28 Des 2026 · Emulator | `88524af17451a6cc534206d5a9a2db99f6f635e2` / sama | [Emulator 52147351929](https://github.com/pandjiSTR/sekat/actions/runs/52147351929) · [Android 52147351904](https://github.com/pandjiSTR/sekat/actions/runs/52147351904) | Kedua workflow gagal pada pemrosesan Room. Daftarkan MonitorEntry dan naikkan versi basis data ke 3. Pengujian perangkat belum berjalan. |
@@ -116,6 +120,10 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**28 Desember 2026 · Optimasi** — Perubahan D17 dan skenario pengukuran sudah ditulis. Tunggu hasil kedua workflow pada SHA baru. Target waktu tetap 1500 ms dan 350 ms.
+
+**28 Desember 2026 · Hasil akhir CI fase 2–3** — Setelah perbaikan Room, pengujian Monitor dan lint, SHA main, checkout dan keempat artifact cocok di 32780b4. Laporan GitHub Actions menunjukkan 28/28 tes JVM dan 12/12 tahap AVD lulus, lint tanpa galat dengan 11 peringatan. Tangkapan Monitor memperlihatkan dua pratinjau Live berbeda. Waktu awal 2043/4068 ms (median/p95), perpindahan hangat 223/268 ms dan 25 dari 29 frame terlambat. Tidak ada build atau tes lokal. Autentikasi nyata, aksesibilitas dan performa perangkat fisik masih perlu diverifikasi.
 
 **28 Desember 2026 · Fase 2–3** — Implementasi hingga kandidat internal sesuai arahan pengguna. Tambahkan pengujian Monitor, preferensi, proteksi dan varian pengukuran terpisah. Skenario, batas dan syarat distribusi di [BETA.md](BETA.md). Menunggu bukti per SHA.
 
