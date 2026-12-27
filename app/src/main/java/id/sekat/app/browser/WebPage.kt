@@ -1,5 +1,6 @@
 package id.sekat.app.browser
 
+import id.sekat.app.tr
 import android.annotation.SuppressLint
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
@@ -39,6 +40,8 @@ class WebPage(
     var securityError by mutableStateOf(false)
         private set
     var painted by mutableStateOf(false)
+        private set
+    var captureAllowed by mutableStateOf(true)
         private set
     var document = 0L
         private set
@@ -134,13 +137,14 @@ class WebPage(
                 val url = request.url.toString()
                 if (origin(url) != null) return false
                 if (!request.isForMainFrame && (url == "about:blank" || url == "about:srcdoc")) return false
-                if (request.isForMainFrame && foreground(this@WebPage)) notify("Hanya tautan HTTPS yang dapat dibuka.")
+                if (request.isForMainFrame && foreground(this@WebPage)) notify(tr("Hanya tautan HTTPS yang dapat dibuka.", "Only HTTPS links are supported."))
                 return true
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (closed) return
                 invalidateDocument()
+                captureAllowed = !isLogoutNavigation(url)
                 failed = false
                 securityError = false
                 loading = true
@@ -167,12 +171,25 @@ class WebPage(
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 if (closed) return
+                if (isLogoutNavigation(url)) {
+                    captureAllowed = false
+                    paintEpoch++
+                    invalidateFrame(tab)
+                }
                 if (site != null && site != origin(url)) invalidateDocument()
                 history()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) fail(error.errorCode == ERROR_FAILED_SSL_HANDSHAKE)
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (!closed && request.isForMainFrame && response.statusCode == 401) {
+                    captureAllowed = false
+                    paintEpoch++
+                    invalidateFrame(tab)
+                }
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -199,10 +216,10 @@ class WebPage(
                 val link = hit?.extra
                 if (hit?.type != WebView.HitTestResult.SRC_ANCHOR_TYPE || link == null ||
                     !popup.allow(site, view.url, link, isUserGesture)) {
-                    notify("Popup diblokir. Gunakan tautan langsung atau login email jika tersedia.")
+                    notify(tr("Popup diblokir. Gunakan tautan langsung atau login email jika tersedia.", "Popup blocked. Use a direct link or email sign-in if available."))
                     return false
                 }
-                requests.confirm(this@WebPage, "Buka ${origin(link)} di tab baru pada profil ini?") { yes ->
+                requests.confirm(this@WebPage, tr("Buka ${origin(link)} di tab baru pada profil ini?", "Open ${origin(link)} in a new tab in this profile?")) { yes ->
                     if (popup.consume(link) && yes && active()) openLink(this@WebPage, link)
                 }
                 return false

@@ -2,6 +2,12 @@ package id.sekat.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.view.FrameMetrics
+import android.view.Window
 import android.os.SystemClock
 import android.webkit.*
 import androidx.compose.ui.test.*
@@ -21,11 +27,13 @@ import id.sekat.app.data.Profile
 import id.sekat.app.data.ProfileDraft
 import id.sekat.app.data.ProfileDatabase
 import id.sekat.app.data.PROFILE_MIGRATION
+import id.sekat.app.data.MONITOR_MIGRATION
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -333,7 +341,7 @@ class WebViewJourneyTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, ProfileDatabase::class.java, name)
-            .addMigrations(PROFILE_MIGRATION).build()
+            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
         try {
             runBlocking {
                 val dao = db.profiles()
@@ -352,6 +360,7 @@ class WebViewJourneyTest {
 
     @Test fun createBatch() {
         check(model.profiles.value.size == 2)
+        check(main { model.locked(profile(0)) && model.theme == "light" })
         icon("Tambah profil")
         text("Banyak")
         icon("Astronaut")
@@ -368,12 +377,195 @@ class WebViewJourneyTest {
         ui.onNodeWithTag("filter-Semua").performScrollTo().performClick()
         ui.onNodeWithTag("search").performTextReplacement("sekat.test")
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
-        text("Pilih semua")
+        ui.onNodeWithText("Tim 01").performTouchInput { longClick() }
+        ui.onNodeWithTag("select-all").performClick()
         text("Sematkan")
         await { !model.busy && model.profiles.value.count { it.pinned } == 48 }
         icon("Tampilan kisi")
         await { model.grid.value }
         check(main { model.openTabs.isEmpty() })
+    }
+
+    @Test fun monitorJourney() {
+        val a = profile(0)
+        val b = profile(1)
+        val ta = Tab(a.id)
+        val tb = Tab(b.id)
+        val first = load(a)
+        val second = load(b)
+        js(first, "window.alive = true")
+        js(second, "document.body.style.backgroundColor = '#4852ad'")
+        icon("Kembali ke profil")
+        ui.onNodeWithText(a.name).performTouchInput { longClick() }
+        ui.onNodeWithTag("select-all").performClick()
+        text("Monitor")
+        await { model.monitorIds.size == 2 && model.previews.size == 2 }
+        fun refreshed(tab: Tab, rgb: Int): Boolean {
+            val frame = model.snapshot(tab) ?: return false
+            return frame.ticket == model.preview(tab)?.ticket &&
+                frame.pixels.getPixel(frame.pixels.width / 2, frame.pixels.height / 2) == rgb
+        }
+        await { refreshed(ta, 0xff146d58.toInt()) && refreshed(tb, 0xff4852ad.toInt()) }
+        ui.waitForIdle()
+        save("monitor", main { ui.activity.window.decorView.drawToBitmap() })
+        ui.onNodeWithTag("preview-${b.id}").performClick()
+        await { model.focusId == b.id }
+        text("Tumpuk")
+        await { model.mode == "stack" }
+        text("Kisi")
+        await { model.mode == "grid" }
+        text("Jeda")
+        await { model.paused && model.previews.isEmpty() }
+        check(main { model.snapshot(ta) != null && model.snapshot(tb) != null })
+        text("Lanjutkan")
+        await { !model.paused && refreshed(ta, 0xff146d58.toInt()) }
+        ui.onNodeWithTag("preview-${a.id}").performClick()
+        await { model.screen?.page?.session === first && model.screen?.fullscreen == true }
+        check(js(first, "window.alive === true && window.touches === 0") == "true")
+        icon("Kembali ke profil")
+        await { model.monitoring && model.previews.size == 2 }
+        icon("Monitor · ${b.name}")
+        text("Keluarkan")
+        await { !model.busy && model.monitorIds == setOf(a.id) }
+        main { model.open(tb) }
+        check(main { model.screen?.page?.session === second })
+        storage(second, "B")
+    }
+
+    @Test fun appearanceAndPrivacy() {
+        check(model.monitorIds == setOf(profile(0).id) && model.mode == "grid")
+        check(main { ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 })
+        icon("Pengaturan")
+        text("Gelap")
+        text("English")
+        await { model.theme == "dark" && english }
+        icon("Close")
+        ui.onAllNodesWithText("Profiles")[0].assertIsDisplayed()
+        icon("Settings")
+        text("Indonesia")
+        text("Terang")
+        await { model.theme == "light" && !english }
+        icon("Tutup")
+        val a = profile(0)
+        val tab = Tab(a.id)
+        load(a)
+        await { model.snapshot(tab) != null }
+        // Exercise lock invalidation only. No authentication success is injected.
+        main { model.protect(a, true) }
+        await { !model.busy && model.locked(profile(0)) }
+        main {
+            check(model.snapshot(tab) == null && tab !in model.openTabs)
+            model.open(tab)
+            check(model.screen == null)
+        }
+    }
+
+    // Only the separate release-derived instrumentation job invokes these scenarios.
+    private fun metric(line: String) {
+        InstrumentationRegistry.getInstrumentation().sendStatus(2,
+            Bundle().apply { putString("stream", "\nSEKAT_METRIC $line\n") })
+    }
+
+    @Test fun warmSwitches() {
+        check(BuildConfig.BUILD_TYPE == "benchmark")
+        val views = listOf(load(profile(0)), load(profile(1)))
+        val window = ui.activity.window
+        val durations = mutableListOf<Long>()
+        var missed = 0
+        var lost = 0
+        val listener = Window.OnFrameMetricsAvailableListener { _, frame, dropped ->
+            val ns = frame.getMetric(FrameMetrics.TOTAL_DURATION)
+            val deadline = if (android.os.Build.VERSION.SDK_INT >= 31) frame.getMetric(FrameMetrics.DEADLINE)
+                else 16_666_667L
+            if (ns > 0) {
+                durations += ns
+                if (ns > deadline) missed++
+            }
+            lost += dropped
+        }
+        main { window.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper())) }
+        try {
+            repeat(10) { round ->
+                val slot = round % 2
+                val expected = views[slot]
+                val ready = CountDownLatch(1)
+                val started = SystemClock.elapsedRealtimeNanos()
+                main { model.open(Tab(profile(slot).id)) }
+                await { model.screen?.page?.session === expected && expected.isAttachedToWindow }
+                main {
+                    expected.postVisualStateCallback(round.toLong(), object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) { ready.countDown() }
+                    })
+                }
+                check(ready.await(10, TimeUnit.SECONDS))
+                metric("warm_ms=" + (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000)
+            }
+            main {
+                check(durations.isNotEmpty())
+                metric("frames=${durations.size} missed_deadline=$missed callbacks_dropped=$lost")
+            }
+        } finally {
+            main { window.removeOnFrameMetricsAvailableListener(listener) }
+        }
+    }
+
+    private fun shellOutput(command: String): String {
+        val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use { it.readText() }
+    }
+
+    @Test fun monitorLoad() {
+        check(BuildConfig.BUILD_TYPE == "benchmark")
+        val count = InstrumentationRegistry.getArguments().getString("pages")!!.toInt()
+        check(count in setOf(1, 3, 5))
+        if (model.profiles.value.size == 2) {
+            main { check(model.save(null, ProfileDraft("CI", "chef", count = 3))) }
+            await { model.profiles.value.size == 5 && !model.busy }
+        }
+        main { model.preference("monitor", "grid") }
+        await { model.mode == "grid" }
+        val members = model.profiles.value.take(count)
+        for (member in members) {
+            val view = load(member)
+            js(view, "setInterval(()=>document.body.textContent=String(Date.now()), 350)")
+        }
+        main { model.addToMonitor(members.map { it.id }.toSet()) }
+        await {
+            model.previews.size == count && model.previews.all { (tab, display) ->
+                model.snapshot(tab)?.ticket == display.ticket
+            }
+        }
+        val initial = main { model.previews.keys.associateWith { model.snapshot(it)!!.capturedAt } }
+        shellOutput("dumpsys batterystats --reset")
+        val start = SystemClock.elapsedRealtime()
+        SystemClock.sleep(20000)
+        val elapsed = SystemClock.elapsedRealtime() - start
+        main {
+            check(initial.all { (tab, time) ->
+                val frame = model.snapshot(tab)
+                frame != null && frame.capturedAt > time && frame.liveFor(model.preview(tab)?.ticket,
+                    SystemClock.elapsedRealtime()) > 0
+            })
+        }
+        val uid = android.os.Process.myUid().toString()
+        val estimate = shellOutput("dumpsys batterystats --checkin").lineSequence()
+            .map { it.split(',') }.firstOrNull {
+                it.size > 5 && it[1] == uid && it[3] == "pwi" && it[4] == "uid"
+            }?.get(5)?.toDoubleOrNull()?.takeIf { it > 0 }
+        val renderers = shellOutput("ps -A -o PID,NAME").lineSequence()
+            .filter { "webview:sandboxed_process" in it }
+            .mapNotNull { it.trim().substringBefore(' ').toIntOrNull() }.toSet()
+        check(renderers.isNotEmpty()) { "No isolated WebView renderer found" }
+        fun pss(pid: Int): Long {
+            val report = shellOutput("dumpsys meminfo $pid")
+            return checkNotNull(Regex("TOTAL PSS:\\s+(\\d+)").find(report)) {
+                "PSS unavailable"
+            }.groupValues[1].toLong()
+        }
+        val appKb = pss(android.os.Process.myPid())
+        val rendererKb = renderers.sumOf(::pss)
+        metric("pages=$count elapsed_ms=$elapsed app_kb=$appKb renderers=${renderers.size} " +
+            "renderer_kb=$rendererKb total_kb=${appKb + rendererKb} app_estimate_mah=${estimate ?: "NA"}")
     }
 
     @Test fun restoreFifty() {

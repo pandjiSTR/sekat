@@ -3,8 +3,7 @@ package id.sekat.app
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import android.content.MutableContextWrapper
 import android.content.res.Configuration
@@ -24,17 +23,19 @@ import kotlinx.coroutines.flow.*
 import java.io.IOException
 
 private val Context.preferences by preferencesDataStore("profile_display")
+private val lockKey = booleanPreferencesKey("protect_application")
 private val gridKey = booleanPreferencesKey("grid")
 
 data class Display(val ticket: Ticket, val page: WebPage, val fullscreen: Boolean)
 
 class BrowserModel(private val app: Application) : AndroidViewModel(app), ComponentCallbacks2 {
     private val database = Room.databaseBuilder(app, ProfileDatabase::class.java, "webview-profiles.db")
-        .addMigrations(PROFILE_MIGRATION).build()
+        .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
     private val dao = database.profiles()
     private val engine = BrowserEngine()
     val supported get() = engine.supported
-    private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, dispose = WebPage::close)
+    val liveLimit = BuildConfig.LIVE_LIMIT
+    private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, capacity = liveLimit, dispose = WebPage::close)
     private val frames = FrameCache<Bitmap>()
     private var revision by mutableIntStateOf(0)
     private val rows = MutableStateFlow<List<Profile>>(emptyList())
@@ -46,7 +47,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     fun toggleGrid() {
         viewModelScope.launch {
             try { app.preferences.edit { it[gridKey] = !(it[gridKey] ?: false) } }
-            catch (_: IOException) { report("Pilihan tampilan gagal disimpan.") }
+            catch (_: IOException) { report(tr("Pilihan tampilan gagal disimpan.", "Could not save display mode.")) }
         }
     }
     var ready by mutableStateOf(false)
@@ -63,8 +64,171 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     var chooseTab by mutableStateOf(false)
     var cleared by mutableStateOf(emptySet<String>())
         private set
-    private var visible = false
+    private var visible by mutableStateOf(false)
     val requests = SiteRequests(app, viewModelScope, ::interactive, ::report)
+    val previewBounds = mutableMapOf<Tab, androidx.compose.ui.geometry.Rect>()
+    var transitionFrom by mutableStateOf<Pair<Tab, androidx.compose.ui.geometry.Rect>?>(null)
+
+    var monitorIds by mutableStateOf(emptySet<String>())
+        private set
+    var monitoring by mutableStateOf(false)
+        private set
+    var paused by mutableStateOf(false)
+        private set
+    var focusId by mutableStateOf<String?>(null)
+        private set
+    var previews by mutableStateOf(emptyMap<Tab, Display>())
+        private set
+    var theme by mutableStateOf("system")
+        private set
+    var mode by mutableStateOf("focus")
+        private set
+    var reduced by mutableStateOf(false)
+        private set
+    var requiresUnlock by mutableStateOf(false)
+        private set
+    var appLocked by mutableStateOf(false)
+        private set
+    private var unlocked by mutableStateOf(emptySet<String>())
+    val canRender get() = visible && !appLocked && !paused
+
+    fun locked(profile: Profile) = appLocked || (profile.protectedAccess && profile.id !in unlocked)
+    private fun hide(id: String) {
+        if (screen?.ticket?.tab?.profileId == id) dashboard()
+        if (expanded == id) expanded = null
+        stopWatching(setOf(Tab(id)))
+        sessions.hide(id)
+        frames.forget(id)
+        revision++
+        refreshTabs()
+    }
+
+    fun lockNow() {
+        transitionFrom = null
+        if (requiresUnlock) {
+            appLocked = true
+            dashboard()
+            stopWatching()
+            sessions.tabs.forEach(sessions::release)
+            frames.clear()
+            refreshTabs()
+            message = null
+            chooseTab = false
+            revision++
+        }
+        unlocked = emptySet()
+        rows.value.filter { it.protectedAccess }.forEach { hide(it.id) }
+    }
+
+    internal fun authenticated(id: String?) {
+        if (!visible) return
+        if (id == null) {
+            appLocked = false
+            for (row in rows.value) sessions.pin(Tab(row.id), row.pinned && !row.pending && !locked(row))
+        }
+        else if (!appLocked && rows.value.any { it.id == id && it.protectedAccess && !it.pending }) {
+            unlocked = unlocked + id
+            sessions.pin(Tab(id), rows.value.single { it.id == id }.pinned)
+        }
+    }
+
+    fun protect(profile: Profile, enabled: Boolean) {
+        if (busy || !available(profile.id) || profile !in rows.value) return
+        unlocked = unlocked - profile.id
+        if (enabled) hide(profile.id)
+        write { dao.update(profile.copy(protectedAccess = enabled)) }
+    }
+
+    internal fun setAppProtection(enabled: Boolean) {
+        write {
+            app.preferences.edit { it[lockKey] = enabled }
+            requiresUnlock = enabled
+            if (enabled) lockNow() else appLocked = false
+        }
+    }
+
+    fun preference(key: String, value: String) {
+        if (appLocked) return
+        viewModelScope.launch {
+            try {
+                val prefs = app.preferences.edit { it[stringPreferencesKey(key)] = value }
+                applyPreferences(prefs)
+            } catch (_: IOException) {
+                report(tr("Preferensi gagal disimpan.", "Could not save preferences."))
+            }
+        }
+    }
+
+    private fun applyPreferences(prefs: Preferences) {
+        theme = prefs[stringPreferencesKey("theme")] ?: "system"
+        mode = prefs[stringPreferencesKey("monitor")] ?: "focus"
+        reduced = prefs[stringPreferencesKey("motion")] == "off"
+        english = prefs[stringPreferencesKey("language")] == "en"
+    }
+
+    fun addToMonitor(ids: Set<String>) {
+        val entries = ids.filter(::available).map(::MonitorEntry)
+        if (entries.isEmpty()) return
+        write({ showMonitor(true, entries.first().profileId) }) { dao.join(entries) }
+    }
+
+    fun removeMonitor(id: String) {
+        if (id !in monitorIds || appLocked) return
+        write {
+            dao.leave(id)
+            stopWatching(setOf(Tab(id)))
+            if (focusId == id) focusId = null
+        }
+    }
+
+    fun showMonitor(show: Boolean, focus: String? = null) {
+        dashboard()
+        stopWatching()
+        monitoring = show
+        if (focus != null) focusId = focus
+    }
+
+    fun focus(id: String) {
+        if (id in monitorIds && available(id)) {
+            focusId = id
+        }
+    }
+
+    fun pause(value: Boolean) {
+        paused = value
+        if (value) stopWatching()
+    }
+
+    private fun stopWatching(tabs: Set<Tab> = previews.keys) {
+        for (tab in tabs) {
+            sessions.unwatch(tab)
+            previews[tab]?.page?.deactivate()
+        }
+        previews = previews - tabs
+    }
+
+    fun watchVisible(ids: List<String>) {
+        if (!monitoring || !canRender || screen != null || !supported || busy) return
+        val targets = ids.distinct().filter { it in monitorIds && available(it) }.take(liveLimit).map { Tab(it) }
+        stopWatching(previews.keys - targets.toSet())
+        for (tab in targets) {
+            if (tab in previews) continue
+            try {
+                val ticket = sessions.watch(tab) {
+                    create(tab, null, rows.value.single { it.id == tab.profileId }.homepage)
+                } ?: continue
+                val page = checkNotNull(sessions[tab])
+                page.activate()
+                previews = previews + (tab to Display(ticket, page, false))
+            } catch (_: Exception) {
+                report(tr("Pratinjau tidak dapat dimulai.", "Could not start preview."))
+            }
+        }
+        refreshTabs()
+    }
+
+    fun preview(tab: Tab): Display? = if (monitoring) previews[tab]
+        else screen?.takeIf { it.ticket.tab == tab && !it.fullscreen }
 
     init {
         app.registerComponentCallbacks(this)
@@ -91,15 +255,16 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             try {
                 operation()
                 val records = dao.all()
+                monitorIds = dao.monitored().toSet()
                 rows.value = records.filter { it.slot != null }
-                for (item in rows.value) sessions.pin(Tab(item.id), item.pinned && !item.pending)
+                for (item in rows.value) sessions.pin(Tab(item.id), item.pinned && !item.pending && !locked(item))
                 ready = true
                 revision++
                 onSaved()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                report("Penyimpanan profil gagal. Coba lagi.")
+                report(tr("Penyimpanan profil gagal. Coba lagi.", "Could not save profiles. Try again."))
             } finally {
                 busy = false
             }
@@ -107,22 +272,26 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun start() = write {
+        val prefs = app.preferences.data.first()
+        applyPreferences(prefs)
+        requiresUnlock = prefs[lockKey] == true
+        appLocked = requiresUnlock
         // Read only active identities on the first in-place upgrade. Gecko's cleanup journal
         // and site data belong to the old engine and must never be processed by ProfileStore.
         val previous = if (!dao.initialized() && withContext(Dispatchers.IO) {
                 app.getDatabasePath("profiles.db").exists()
             }) {
             val old = Room.databaseBuilder(app, ProfileDatabase::class.java, "profiles.db")
-                .addMigrations(PROFILE_MIGRATION).build()
+                .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
             try { old.profiles().all() } finally { old.close() }
         } else emptyList()
         val profiles = dao.initialize(previous)
         if (supported) profiles.filter { it.pending }.forEach { clearContext(it) }
     }
 
-    private fun available(id: String) = rows.value.any { it.id == id && !it.pending }
+    private fun available(id: String) = rows.value.any { it.id == id && !it.pending && !locked(it) }
     fun save(profile: Profile?, draft: ProfileDraft, onSaved: () -> Unit = {}): Boolean {
-        if (!ready || busy || draft.error(rows.value, profile) != null ||
+        if (appLocked || (profile != null && locked(profile)) || !ready || busy || draft.error(rows.value, profile) != null ||
             (profile != null && profile.pending && profile.id !in cleared)) return false
         val batch = draft.build(rows.value, profile)
         write(onSaved) {
@@ -141,14 +310,14 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun pin(ids: Set<String>, enabled: Boolean) {
-        if (ids.isNotEmpty()) write { dao.pin(ids.toList(), enabled) }
+        if (ids.isNotEmpty()) write { dao.pin(ids.filter(::available), enabled) }
     }
 
     fun erase(profile: Profile) {
         if (!available(profile.id)) return
         write {
             val pending = profile.markPending()
-            dao.update(pending)
+            dao.beginErase(profile)
             rows.value = rows.value.map { if (it.id == profile.id) pending else it }
             if (screen?.ticket?.tab?.profileId == profile.id) dashboard()
             if (expanded == profile.id) expanded = null
@@ -158,6 +327,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     private suspend fun clearContext(profile: Profile) {
         check(profile.pending)
+        stopWatching(setOf(Tab(profile.id)))
         sessions.block(profile.id)
         frames.forget(profile.id)
         revision++
@@ -170,7 +340,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            report("Profil diblokir. Tutup aplikasi sepenuhnya lalu buka lagi untuk mengulang penghapusan.")
+            report(tr("Profil diblokir. Tutup aplikasi sepenuhnya lalu buka lagi untuk mengulang penghapusan.", "Profile blocked. Close the app completely and reopen it to retry deletion."))
         }
     }
 
@@ -196,6 +366,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     private fun select(tab: Tab, full: Boolean, opener: Tab? = null, url: String? = null): WebPage? {
         if (!supported || busy || !available(tab.profileId)) return null
+        stopWatching()
         val old = screen
         val page = try {
             sessions.show(tab, full, opener) {
@@ -204,12 +375,12 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         } catch (_: Exception) {
             if (sessions.current == null) dashboard()
             refreshTabs()
-            report("Mesin browser tidak dapat dibuka.")
+            report(tr("Mesin browser tidak dapat dibuka.", "Could not start the browser."))
             return null
         }
         if (page == null) {
             chooseTab = true
-            report("Kapasitas penuh. Lepas pin atau tutup tab, lalu coba lagi.")
+            report(tr("Kapasitas penuh. Lepas pin atau tutup tab, lalu coba lagi.", "Tab limit reached. Unpin or close a tab and try again."))
             return null
         }
         requests.cancel()
@@ -222,7 +393,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     fun open(tab: Tab, full: Boolean = true) {
         if (!tab.main && sessions[tab] == null) return
-        if (select(tab, full) != null && !full) expanded = tab.profileId
+        val rect = if (full && preview(tab) != null) previewBounds[tab] else null
+        if (select(tab, full) == null) return
+        if (!full) expanded = tab.profileId
+        if (full) transitionFrom = rect?.let { tab to it }
     }
 
     fun openTab(profileId: String) {
@@ -237,7 +411,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         val id = parent.tab.profileId
         if (sessions.tabs.count { it.profileId == id && !it.main } >= 2 || sessions.full) {
             chooseTab = true
-            report("Tutup satu tab dan buka kembali tautannya.")
+            report(tr("Tutup satu tab dan buka kembali tautannya.", "Close a tab and open the link again."))
             return
         }
         select(Tab(id, UUID.randomUUID().toString()), true, parent.tab, url)
@@ -271,7 +445,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         if (crash) {
             frames.remove(page.tab)
             revision++
-            report("Sesi dihentikan oleh mesin browser. Buka kembali profil.")
+            report(tr("Sesi dihentikan oleh mesin browser. Buka kembali profil.", "The browser stopped this session. Reopen the profile."))
         }
         release(page.tab)
     }
@@ -283,6 +457,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             requests.cancel()
             screen = null
         }
+        stopWatching(setOf(tab))
         sessions.release(tab)
         if (!tab.main) frames.remove(tab)
         revision++
@@ -295,12 +470,12 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     fun snapshot(tab: Tab): FrameCache.Frame<Bitmap>? {
         revision
-        return frames[tab]
+        return if (available(tab.profileId)) frames[tab] else null
     }
 
     fun navigate(address: String) {
         val url = address.trim().let { if ("://" in it) it else "https://$it" }
-        if (origin(url) == null) report("Masukkan alamat HTTPS yang valid.")
+        if (origin(url) == null) report(tr("Masukkan alamat HTTPS yang valid.", "Enter a valid HTTPS address."))
         else screen?.page?.session?.loadUrl(url)
     }
 
@@ -309,7 +484,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         val page = display.page
         val document = page.document
         val paintEpoch = page.paintEpoch
-        fun valid() = visible && sessions.accepts(display.ticket) && page.document == document &&
+        fun valid() = visible && available(page.tab.profileId) && page.captureAllowed && sessions.accepts(display.ticket) && page.document == document &&
             page.paintEpoch == paintEpoch && page.painted && page.site != null &&
             view === page.session && view.isAttachedToWindow
         if (!valid() || view.width == 0 || view.height == 0) return done()
@@ -347,6 +522,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     fun visibility(started: Boolean) {
         visible = started
+        if (!started) {
+            stopWatching()
+            lockNow()
+        }
         val page = screen?.page ?: return
         if (!started) page.deactivate()
         else page.activate()
@@ -355,6 +534,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     override fun onTrimMemory(level: Int) {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
             level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            if (monitoring) pause(true)
+            stopWatching()
             sessions.trim(pressure = true)
             frames.clear()
             revision++

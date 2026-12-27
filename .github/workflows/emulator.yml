@@ -16,6 +16,12 @@ jobs:
   webview:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [debug, benchmark]
+    env:
+      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,18 +41,23 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37.2" "build-tools;36.0.0" "emulator" \
             "system-images;android-36;google_apis;x86_64"
-      - name: Build application and instrumentation APKs
+      - name: Build debug application and instrumentation APKs
+        if: matrix.variant == 'debug'
         run: gradle --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Build release-derived measurement variant
+        if: matrix.variant == 'benchmark'
+        run: gradle --no-daemon --max-workers=2 -PsekatMeasure :app:assembleBenchmark :app:assembleBenchmarkAndroidTest
       - name: Exercise WebView across process restarts
         run: bash .github/scripts/emulator.sh
       - name: Save synthetic screenshots and test report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Sekat-emulator-API36
+          name: Sekat-${{ matrix.variant }}-API36
           path: |
             evidence/report.md
             evidence/dashboard.png
             evidence/preview.png
+            evidence/monitor.png
           retention-days: 7
           if-no-files-found: warn

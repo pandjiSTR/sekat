@@ -1,5 +1,6 @@
 package id.sekat.app.ui
 
+import id.sekat.app.tr
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,9 +41,9 @@ fun ProfileEditor(
         if (multiple) start.toIntOrNull() ?: 0 else 1)
     val invalid = draft.error(profiles, original)
     val title = when {
-        original == null -> "Profil baru"
-        original.pending -> "Buat profil pengganti"
-        else -> "Edit profil"
+        original == null -> tr("Profil baru", "New profile")
+        original.pending -> tr("Buat profil pengganti", "Create replacement profile")
+        else -> tr("Edit profil", "Edit profile")
     }
     ModalBottomSheet(
         onDismissRequest = dismiss,
@@ -53,35 +54,35 @@ fun ProfileEditor(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
                 IconButton(onClick = dismiss, enabled = !model.busy) {
-                    Icon(Icons.Default.Close, "Batalkan perubahan")
+                    Icon(Icons.Default.Close, tr("Batalkan perubahan", "Discard changes"))
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (original == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!multiple, { multiple = false }, { Text("Satu") })
-                        FilterChip(multiple, { multiple = true }, { Text("Banyak") })
+                        FilterChip(!multiple, { multiple = false }, { Text(tr("Satu", "Single")) })
+                        FilterChip(multiple, { multiple = true }, { Text(tr("Banyak", "Multiple")) })
                     }
                 }
                 AvatarSelector(selectedKey = draftKey, onSelect = { draftKey = it })
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("draft-name"),
-                    singleLine = true, label = { Text(if (multiple) "Awalan nama" else "Nama profil") })
+                    singleLine = true, label = { Text(if (multiple) tr("Awalan nama", "Name prefix") else tr("Nama profil", "Profile name")) })
                 if (multiple) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(count, { count = it }, Modifier.weight(1f).testTag("draft-count"),
-                            singleLine = true, label = { Text("Jumlah") },
+                            singleLine = true, label = { Text(tr("Jumlah", "Count")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         OutlinedTextField(start, { start = it }, Modifier.weight(1f),
-                            singleLine = true, label = { Text("Nomor awal") },
+                            singleLine = true, label = { Text(tr("Nomor awal", "Start number")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
                     if (name.isNotBlank() && draft.names().isNotEmpty()) {
-                        Text("${draft.names().first()} sampai ${draft.names().last()}")
+                        Text(tr("${draft.names().first()} sampai ${draft.names().last()}", "${draft.names().first()} to ${draft.names().last()}"))
                     }
                 }
                 OutlinedTextField(group, { group = it }, Modifier.fillMaxWidth().testTag("draft-group"),
-                    singleLine = true, label = { Text("Grup (opsional)") })
+                    singleLine = true, label = { Text(tr("Grup (opsional)", "Group (optional)")) })
                 val groups = profiles.map { it.groupName }.distinct().filter { it.isNotEmpty() }
                 if (groups.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,10 +91,10 @@ fun ProfileEditor(
                     }
                 }
                 OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth().testTag("draft-home"),
-                    singleLine = true, label = { Text("Beranda HTTPS") },
+                    singleLine = true, label = { Text(tr("Beranda HTTPS", "HTTPS homepage")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                if (original != null && !original.pending) Text("Beranda digunakan saat membuka sesi baru.")
-                if (original?.pending == true) Text("Profil pengganti dimulai dengan data situs kosong.")
+                if (original != null && !original.pending) Text(tr("Beranda digunakan saat membuka sesi baru.", "The homepage will open in new sessions."))
+                if (original?.pending == true) Text(tr("Profil pengganti dimulai dengan data situs kosong.", "The replacement starts with no site data."))
             }
             if (invalid != null && (name.isNotEmpty() || multiple)) {
                 Text(invalid, color = MaterialTheme.colorScheme.error)
@@ -104,9 +105,9 @@ fun ProfileEditor(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp),
             ) {
                 Text(when {
-                    original != null && !original.pending -> "Simpan"
-                    multiple -> "Buat ${draft.count} profil"
-                    else -> "Buat profil"
+                    original != null && !original.pending -> tr("Simpan", "Save")
+                    multiple -> tr("Buat ${draft.count} profil", "Create ${draft.count} profiles")
+                    else -> tr("Buat profil", "Create profile")
                 })
             }
         }

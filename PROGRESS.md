@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 28 Desember 2026
-- **Tahap saat ini** — Fase 1 dimulai atas arahan pengguna. Tujuh tahap emulator dan build lulus pada dcc6674. Uji HP Fase 0 tetap terbuka.
-- **Langkah berikutnya** — Verifikasi migrasi Room melalui CI dan lengkapi bukti manual di HP.
+- **Tahap saat ini** — Fase 1. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52145071467) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52145071436) lulus pada 3c1a217. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17989629102) tersedia sampai 4 Januari 2027 pukul 00.29 WIB.
+- **Langkah berikutnya** — Lengkapi bukti manual HP untuk login nyata, popup, pemulihan dan perilaku perangkat. Verifikasi matriks sebelum beralih ke Fase 2.
 
 ## Cara memperbarui
 
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 23 tes JVM, lint, APK WebView dan sembilan tahap emulator lulus pada 75c0223. HP belum diuji. | Uji dua akun di origin yang sama. |
+| CI dan HP | 23 tes JVM, lint, APK WebView dan sepuluh tahap emulator lulus pada 3c1a217. HP belum diuji. | Uji dua akun di origin yang sama. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -61,8 +61,9 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 - [x] Kode form tunggal dan massal, pencarian, grup, pin, multi-select, pilihan daftar/kisi, tab dan tes emulator. Pemeriksaan teks.
 
-- [ ] 1A — Metadata, preferensi, grup, cari, filter, pin, multi-select, daftar/grid dan posisi gulir.
-- [ ] 1B — Buat/edit, pembuatan massal, validasi dan avatar konsisten setelah simpan, batal serta restart.
+- [x] 1A — Metadata, preferensi, grup, cari, filter, pin, multi-select, daftar/grid dan posisi gulir.
+- [x] 1B — Buat/edit, pembuatan massal, validasi dan avatar konsisten setelah simpan, batal serta restart.
+- [x] 1C — Pencarian profil, tab kedua pada konteks pembuka, penutupan tab dan pemulihan tab utama. Uji alur tab eksplisit pada emulator.
 - [ ] 1C — Browser hybrid, identitas aktif, popup, Back, draf dan pemulihan.
 - [x] Verifikasi 50 profil tersimpan tanpa tab aktif saat startup pada 75c0223. Setelah membuka satu profil hanya satu tab aktif.
 - [ ] Uji silang konteks untuk semua 50 profil dan uji di HP.
@@ -86,6 +87,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `3c1a217d980e1a9739b53f5b60f331cd8644ef3a` / sama | [Emulator 52145071436](https://github.com/pandjiSTR/sekat/actions/runs/52145071436) · [Android 52145071467](https://github.com/pandjiSTR/sekat/actions/runs/52145071467) | Lulus. Main, checkout dan ketiga artifact cocok. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17989629102) 32.097.235 byte. [Tes dan lint](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17990012747) serta [sepuluh tahap emulator](https://github.com/pandjiSTR/sekat/actions/runs/52145071436/artifacts/17990901120) lulus pada API 36 WebView 133.0.6943.137. HP belum diuji. |
 | 28 Des 2026 · Emulator | `a92baaf9cc10a4f3cb5db395063489a72b38cb20` / sama | [Emulator 52144725290](https://github.com/pandjiSTR/sekat/actions/runs/52144725290) · [Android 52144725196](https://github.com/pandjiSTR/sekat/actions/runs/52144725196) | Android lulus. Kompilasi tes migrasi gagal saat inferensi tipe parameter SQL campuran. Tetapkan tipe array secara eksplisit. |
 | 28 Des 2026 · Emulator | `75c02237617f5bb551447c44d96d00d6352502f0` / sama | [Emulator 52143683100](https://github.com/pandjiSTR/sekat/actions/runs/52143683100) · [Android 52143683090](https://github.com/pandjiSTR/sekat/actions/runs/52143683090) | Kedua workflow lulus. 23 tes JVM dan sembilan tahap emulator termasuk createBatch dan restoreFifty. [Dashboard](https://github.com/pandjiSTR/sekat/actions/runs/52143683100/artifacts/17988734580) ditinjau. Tambah verifikasi migrasi Room versi lama secara terpisah. |
 | 28 Des 2026 · Emulator | `dcc6674a77d99d964983f675f308826069dcf086` / sama | [Emulator 52142456112](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) · [Android 52142455993](https://github.com/pandjiSTR/sekat/actions/runs/52142455993) | Android dan tujuh tahap emulator lulus. SHA checkout dan artifact cocok. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52142456112/artifacts/17989885091). Isolasi service worker A/B, izin lokasi dua arah dan pencabutan OS lulus pada API 36, WebView 133.0.6943.137. |
@@ -110,6 +112,10 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**28 Desember 2026 · Fase 2–3** — Implementasi hingga kandidat internal sesuai arahan pengguna. Tambahkan pengujian Monitor, preferensi, proteksi dan varian pengukuran terpisah. Skenario, batas dan syarat distribusi di [BETA.md](BETA.md). Menunggu bukti per SHA.
+
+**28 Desember 2026 · Hasil Fase 1** — 3c1a217 lulus dua workflow. Uji basis data sekali pakai memverifikasi migrasi 1→2 dengan UUID aktif dan pending, serta inisialisasi ulang daftar kosong. Sepuluh tahap lulus pada satu AVD. Uji 50 profil memeriksa metadata, pencarian domain, filter grup, pin massal, pembatalan edit, gulir dan pemuatan beranda. Pengujian lintas profil service worker dan lokasi memakai dua profil, bukan 50. Belum ada bukti HP atau login nyata. Tidak ada build lokal.
 
 **28 Desember 2026 · Isolasi dan Fase 1** — Verifikasi SHA melalui GitHub CLI, periksa API Android dan MDN lewat Context7. Setelah tujuh tahap lulus, mulai Fase 1 sesuai arahan pengguna. Lihat D13–D14. Login nyata, HP dan penghapusan fisik disk belum dibuktikan.
 

@@ -15,6 +15,65 @@ class SessionManagerTest {
     private fun owner(capacity: Int = 3) =
         SessionManager<Tab>({ time }, capacity) { closed.add(it) }
 
+    @Test fun parallelMonitorFramesRequireTheirOwnActiveTicket() {
+        val owner = owner()
+        val first = owner.watch(a) { a }!!
+        val second = owner.watch(b) { b }!!
+        assertTrue(owner.accepts(first) && owner.accepts(second))
+        owner.unwatch(a)
+        val next = owner.watch(a) { error("must reuse live tab") }!!
+        assertFalse(owner.accepts(first))
+        assertTrue(owner.accepts(second) && owner.accepts(next))
+        assertNull(owner.show(a, true) { a })
+        owner.unwatch(a)
+        owner.unwatch(b)
+        assertEquals(a, owner.show(a, true) { a })
+        assertFalse(owner.accepts(next))
+    }
+
+    @Test fun monitorNeverOvercommitsOrEvictsPinnedAndVisiblePages() {
+        val owner = owner(1)
+        val ticket = owner.watch(a) { a }!!
+        assertNull(owner.watch(b) { b })
+        owner.unwatch(a)
+        owner.pin(a, true)
+        assertNull(owner.watch(b) { b })
+        owner.pin(a, false)
+        assertNotNull(owner.watch(b) { b })
+        assertFalse(owner.accepts(ticket))
+        assertEquals(listOf(a), closed)
+    }
+
+    @Test fun lockAndDeletionRejectOutstandingCaptures() {
+        val owner = owner()
+        val frame = FrameCache.Frame(owner.watch(a) { a }!!, "A", 1, 0, time)
+        val cache = FrameCache<String>()
+        owner.hide(a.profileId)
+        assertFalse(cache.publish(frame, owner))
+        val reopened = owner.watch(a) { a }!!
+        owner.block(a.profileId)
+        assertNull(owner.watch(a) { a })
+        assertFalse(cache.publish(frame.copy(ticket = reopened), owner))
+    }
+
+    @Test fun pressureDropsLiveMonitorEvenBeforeTimeout() {
+        val owner = owner()
+        val ticket = owner.watch(a) { a }!!
+        time = STANDBY_MS + 1
+        owner.trim()
+        assertTrue(owner.accepts(ticket))
+        owner.trim(pressure = true)
+        assertFalse(owner.accepts(ticket))
+        assertTrue(owner.tabs.isEmpty())
+    }
+
+    @Test fun logoutDetectionOnlyInspectsPathSegments() {
+        assertTrue(isLogoutNavigation("https://sekat.test/account/logout/"))
+        assertTrue(isLogoutNavigation("https://sekat.test/Sign-Out?return=account"))
+        assertFalse(isLogoutNavigation("https://sekat.test/account?q=logout"))
+        assertFalse(isLogoutNavigation("https://sekat.test/logout-help"))
+    }
+
     @Test fun batchNamesRespectGroupAndCapacity() {
         val batch = ProfileDraft(" Tim ", "glasses", "Kerja", count = 50)
         val all = batch.build(emptyList(), null)

@@ -5,7 +5,7 @@ mkdir -p evidence
 report() {
   printf '%s\n' "$1" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
 }
-report "### Sekat · API 36 · x86_64 · $GITHUB_SHA"
+report "### Sekat · $VARIANT · API 36 · x86_64 · $GITHUB_SHA"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
@@ -45,14 +45,15 @@ adb shell svc wifi disable
 adb shell svc data disable
 provider=$(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')
 report "- $provider"
-adb install -t app/build/outputs/apk/debug/app-debug.apk
-adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install -t "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+adb install -t "app/build/outputs/apk/androidTest/$VARIANT/app-$VARIANT-androidTest.apk"
 package=id.sekat.app
 exercise() {
   local method="$1" result="$RUNNER_TEMP/instrumentation.txt"
+  shift
   adb shell am force-stop "$package"
   # am instrument can exit zero after an assertion failure. Require exactly one pass.
-  if adb shell am instrument -w -e class "$package.WebViewJourneyTest#$method" \
+  if adb shell am instrument -w "$@" -e class "$package.WebViewJourneyTest#$method" \
       "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" &&
       grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
     report "- PASS · $method"
@@ -62,6 +63,32 @@ exercise() {
     return 1
   fi
 }
+if [[ "$VARIANT" == benchmark ]]; then
+  adb shell dumpsys battery unplug
+  for launch in {1..10}; do
+    adb shell am force-stop "$package"
+    adb logcat -c
+    adb shell am start -W -n "$package/.MainActivity" >/dev/null
+    timing=""
+    for attempt in {1..50}; do
+      timing=$(adb logcat -d -s SekatTiming:I | grep -oE 'ready_ms=[0-9]+' | tail -1 || true)
+      [[ -n "$timing" ]] && break
+      sleep 0.2
+    done
+    test -n "$timing"
+    echo "$timing" >> "$RUNNER_TEMP/timings"
+  done
+  exercise warmSwitches
+  grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
+  for size in 1 3 5; do
+    exercise monitorLoad -e pages "$size"
+    grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
+  done
+  adb shell dumpsys battery reset
+  python3 .github/scripts/metrics.py "$RUNNER_TEMP/timings" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
+test "$VARIANT" = debug
 exercise isolateAndSwitch
 for shot in dashboard preview; do
   adb exec-out run-as "$package" cat "cache/$shot.png" > "evidence/$shot.png"
@@ -101,6 +128,10 @@ test "$failed" = 0
 exercise restartAndErase
 exercise replaceAndVerify
 exercise migrateProfileMetadata
+exercise monitorJourney
+adb exec-out run-as "$package" cat cache/monitor.png > evidence/monitor.png
+file evidence/monitor.png | grep -q 'PNG image data'
+exercise appearanceAndPrivacy
 exercise createBatch
 exercise restoreFifty
-report "- Ten instrumentation runs passed on the same installation."
+report "- Twelve instrumentation runs passed on the same installation."

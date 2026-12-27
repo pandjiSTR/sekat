@@ -115,6 +115,14 @@ Gunakan dua skrip berbeda pada origin dan scope yang sama di WebView emulator. P
 
 28 Desember 2026. Pengguna meminta kelanjutan setelah uji isolasi emulator. Pertahankan status eksperimen sampai matriks HP selesai. Room versi 2 menambah grup, beranda dan pin. Migrasi mempertahankan UUID serta jurnal hapus. Grup bawaan menjadi penanda inisialisasi agar menghapus profil terakhir tidak memunculkan kembali dua profil lama. Hapus data dahulu sebelum menghapus metadata atau membuat pengganti. Batasi 50 profil dan terapkan validasi satu batch sebelum transaksi. DataStore menyimpan mode daftar atau kisi. Layar Monitor dan kunci biometrik mengikuti tahap tersendiri.
 
+## D15 · Monitor dan proteksi
+
+28 Desember 2026. Room versi 3 mempertahankan ID lama dan mencatat keanggotaan Monitor dengan foreign key. Proteksi profil disimpan terpisah dari status autentikasi sementara. Kunci aplikasi menggunakan DataStore. Android menangani biometrik atau kredensial layar. Frame tidak disimpan ke disk. Sesudah jeda, penguncian atau pelepasan tiket lama tidak lagi berlaku. Halaman tanpa frame baru tidak dihitung Live.
+
+## D16 · Pengukuran dan beta
+
+Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. Pisahkan varian benchmark dari debug dan release biasa. Gunakan AVD khusus tanpa jaringan dan data pengguna. Hanya varian ukur memiliki batas lima halaman. Tidak ada signing produksi, publikasi atau perubahan visibilitas. Bukti HP tetap dibutuhkan untuk evaluasi publik. Lihat [BETA.md](BETA.md).
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

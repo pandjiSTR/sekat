@@ -1,0 +1,28 @@
+"""Summarize only the numeric performance measurements from a fresh CI emulator."""
+import math
+import re
+import statistics
+import sys
+from pathlib import Path
+
+rows = [dict(re.findall(r"(\w+)=([0-9.E+-]+|NA)", line))
+        for line in Path(sys.argv[1]).read_text().splitlines()]
+
+for key in ("ready_ms", "warm_ms"):
+    values = sorted(int(row[key]) for row in rows if key in row)
+    if len(values) != 10:
+        raise SystemExit(f"Missing {key} samples")
+    p95 = values[math.ceil(len(values) * .95) - 1]
+    print(f"- {key} n=10 median={statistics.median(values)} p95={p95}")
+
+frames = next(row for row in rows if "frames" in row)
+print(f"- frames={int(frames['frames'])} missed={int(frames['missed_deadline'])} "
+      f"lost={int(frames['callbacks_dropped'])}")
+loads = [row for row in rows if "pages" in row]
+if [int(item["pages"]) for item in loads] != [1, 3, 5]:
+    raise SystemExit("Expected all three monitor loads")
+print("\n| Live | ms | App PSS KiB | Renderer PSS KiB | Total KiB | Estimated app mAh |")
+print("|---|---|---|---|---|---|")
+for row in loads:
+    print("| {pages} | {elapsed_ms} | {app_kb} | {renderer_kb} | {total_kb} | {app_estimate_mah} |".format(**row))
+print("\nEmulator only. NA means no positive UID energy estimate. Physical battery use remains unmeasured.")

@@ -1,5 +1,6 @@
 package id.sekat.app.browser
 
+import id.sekat.app.tr
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.content.Context
 import android.content.Intent
@@ -71,11 +72,11 @@ class SiteRequests(
     fun locationGranted() = app.checkSelfPermission(ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun locationDenied() {
-        notify("Lokasi tidak dibagikan. Untuk mengaktifkannya, buka Pengaturan Android → Sekat → Izin.")
+        notify(tr("Lokasi tidak dibagikan. Untuk mengaktifkannya, buka Pengaturan Android → Sekat → Izin.", "Location was not shared. To enable it, go to Android Settings → Sekat → Permissions."))
     }
 
     fun location(page: WebPage, respond: (Boolean) -> Unit) {
-        offer(Request(page, Action.LOCATION, "Bagikan lokasi perkiraan ke situs ini untuk permintaan ini?") { yes, _ ->
+        offer(Request(page, Action.LOCATION, tr("Bagikan lokasi perkiraan ke situs ini untuk permintaan ini?", "Share approximate location with this site for this request?")) { yes, _ ->
             respond(yes && locationGranted())
         })
     }
@@ -90,7 +91,7 @@ class SiteRequests(
 
     fun upload(page: WebPage, multiple: Boolean, callback: ValueCallback<Array<Uri>>) {
         val action = if (multiple) Action.UPLOAD_MULTIPLE else Action.UPLOAD
-        offer(Request(page, action, "Pilih berkas untuk dikirim ke situs ini?") { yes, files ->
+        offer(Request(page, action, tr("Pilih berkas untuk dikirim ke situs ini?", "Choose files to send to this site?")) { yes, files ->
             val authorized = yes && files.isNotEmpty() && (multiple || files.size == 1) &&
                 files.all { granted(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             callback.onReceiveValue(if (authorized) files.toTypedArray() else null)
@@ -98,9 +99,9 @@ class SiteRequests(
     }
 
     fun download(page: WebPage, address: String) {
-        val source = origin(address) ?: return notify("Unduhan ini tidak menyediakan tautan HTTPS langsung.")
-        if (transfer?.job?.isCompleted == false) return notify("Tunggu unduhan sebelumnya selesai.")
-        offer(Request(page, Action.DOWNLOAD, "Simpan unduhan dari $source? Tetap di tab ini selama mengunduh.") { yes, files ->
+        val source = origin(address) ?: return notify(tr("Unduhan ini tidak menyediakan tautan HTTPS langsung.", "This download has no direct HTTPS link."))
+        if (transfer?.job?.isCompleted == false) return notify(tr("Tunggu unduhan sebelumnya selesai.", "Wait for the previous download to finish."))
+        offer(Request(page, Action.DOWNLOAD, tr("Simpan unduhan dari $source? Tetap di tab ini selama mengunduh.", "Save the download from $source? Stay on this tab until it finishes.")) { yes, files ->
             val uri = files.singleOrNull()
             if (yes && uri != null && granted(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) {
                 startDownload(page, address, uri)
@@ -143,11 +144,11 @@ class SiteRequests(
                         connection.disconnect()
                     }
                 }
-                notify("Unduhan tersimpan.")
+                notify(tr("Unduhan tersimpan.", "Download saved."))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                notify("Unduhan gagal. Gunakan tautan HTTPS langsung dan periksa tujuan.")
+                notify(tr("Unduhan gagal. Gunakan tautan HTTPS langsung dan periksa tujuan.", "Download failed. Use a direct HTTPS link and check the destination."))
             }
         }
         transfer = Transfer(page, job)

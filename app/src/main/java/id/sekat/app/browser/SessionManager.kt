@@ -29,6 +29,10 @@ fun clearWebProfile(
     return delete(name) && !exists(name)
 }
 
+fun isLogoutNavigation(address: String): Boolean = runCatching {
+    URI(address).path.orEmpty().split('/').any { it.lowercase() in setOf("logout", "sign-out", "signout", "log-out") }
+}.getOrDefault(false)
+
 fun origin(address: String?): String? {
     if (address.isNullOrBlank()) return null
     val uri = runCatching { URI(address) }.getOrNull() ?: return null
@@ -72,6 +76,7 @@ class SessionManager<T : Any>(
     private val blocked = mutableSetOf<String>()
     private val pins = mutableSetOf<Tab>()
     private val parents = mutableMapOf<Tab, Tab>()
+    private val previews = mutableMapOf<Tab, Ticket>()
     private var sequence = 0L
     var current: Ticket? = null
         private set
@@ -80,7 +85,24 @@ class SessionManager<T : Any>(
 
     val tabs get() = slots.keys.toList()
     operator fun get(tab: Tab) = slots[tab]?.value
-    fun accepts(ticket: Ticket) = current == ticket && ticket.tab.profileId !in blocked
+    fun accepts(ticket: Ticket) = ticket.tab.profileId !in blocked &&
+        (current == ticket || previews[ticket.tab] == ticket)
+
+    fun watch(tab: Tab, create: () -> T): Ticket? {
+        if (!tab.main || tab.profileId in blocked || current != null) return null
+        previews[tab]?.let { return it }
+        if (tab !in slots && full) {
+            val victim = slots.keys.filter { it.main && it !in previews && it !in parents.values && it !in pins }
+                .minByOrNull { slots.getValue(it).lastUse } ?: return null
+            release(victim)
+        }
+        slots.getOrPut(tab) { Slot(create(), now()) }.lastUse = now()
+        return Ticket(tab, ++sequence).also { previews[tab] = it }
+    }
+
+    fun unwatch(tab: Tab) {
+        if (previews.remove(tab) != null) slots[tab]?.lastUse = now()
+    }
     fun isPinned(tab: Tab) = tab in pins
     fun pin(tab: Tab, enabled: Boolean) {
         if (enabled && tab.profileId !in blocked) pins.add(tab) else pins.remove(tab)
@@ -92,6 +114,7 @@ class SessionManager<T : Any>(
     }
 
     fun show(tab: Tab, fullscreen: Boolean, opener: Tab? = null, create: () -> T): T? {
+        if (previews.isNotEmpty()) return null
         if (tab.profileId in blocked) return null
         if (!tab.main && tab !in slots && opener == null) return null
         if (opener != null) {
@@ -118,21 +141,26 @@ class SessionManager<T : Any>(
     }
 
     fun release(tab: Tab) {
+        unwatch(tab)
         if (current?.tab == tab) leave()
         parents.remove(tab)?.let { slots[it]?.lastUse = now() }
         slots.remove(tab)?.let { dispose(it.value) }
     }
 
-    fun block(profileId: String) {
-        blocked.add(profileId)
+    fun hide(profileId: String) {
         pins.removeAll { it.profileId == profileId }
         tabs.filter { it.profileId == profileId }.forEach(::release)
+    }
+
+    fun block(profileId: String) {
+        blocked.add(profileId)
+        hide(profileId)
     }
 
     fun trim(pressure: Boolean = false) {
         val time = now()
         tabs.filter { it != current?.tab && (pressure ||
-            (it !in pins && it !in parents.values && time - slots.getValue(it).lastUse >= STANDBY_MS))
+            (it !in previews && it !in pins && it !in parents.values && time - slots.getValue(it).lastUse >= STANDBY_MS))
         }.forEach(::release)
     }
 }

@@ -2,6 +2,9 @@ package id.sekat.app.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import id.sekat.app.MainActivity
+import id.sekat.app.tr
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -43,27 +46,26 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 private val light = lightColorScheme(
-    primary = Color(0xFF4361EE), background = Color(0xFFF5F5F7),
+    primary = Color(0xFF4361EE), onPrimary = Color.White, background = Color(0xFFF5F5F7),
     surface = Color.White, onBackground = Color(0xFF161618), onSurface = Color(0xFF161618),
 )
 private val dark = darkColorScheme(
-    primary = Color(0xFF8296FF), background = Color(0xFF0D0D0F),
+    primary = Color(0xFF8296FF), onPrimary = Color.Black, background = Color(0xFF0D0D0F),
     surface = Color(0xFF19191C), onBackground = Color(0xFFF5F5F7), onSurface = Color(0xFFF5F5F7),
 )
 private const val EXPAND_MS = 280
 private val cardShape = RoundedCornerShape(20.dp)
 private val previewShape = RoundedCornerShape(12.dp)
-private val typography = Typography().let { base ->
-    Typography(
-        headlineMedium = base.headlineMedium.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
-        titleMedium = base.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-        bodySmall = base.bodySmall.copy(fontSize = 13.sp),
-    )
-}
-
 @Composable
 fun SekatApp(model: BrowserModel) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, typography = typography) {
+    val night = when (model.theme) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
+    MaterialTheme(colorScheme = if (night) dark else light, typography = sekatTypography) {
+        var settings by remember { mutableStateOf(false) }
+        LaunchedEffect(model.appLocked) { if (model.appLocked) settings = false }
         val rows by model.profiles.collectAsStateWithLifecycle()
         val state = rememberLazyGridState()
         val filters = remember { Filters() }
@@ -77,18 +79,30 @@ fun SekatApp(model: BrowserModel) {
                 if (model.message == message) model.message = null
             }
         }
-        BackHandler(display != null || model.expanded != null) {
-            if (display != null) model.back() else model.dashboard()
+        BackHandler(!model.appLocked && (display != null || model.expanded != null || model.monitoring)) {
+            if (display != null) model.back() else model.showMonitor(false)
         }
         Scaffold(snackbarHost = { SnackbarHost(messages) }) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-                if (display != null && display.fullscreen && profile != null) {
-                    Browser(model, display, profile, rows)
+                if (!model.ready && model.busy) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    return@Box
+                }
+                if (model.appLocked) {
+                    Gate(model)
+                    return@Box
+                }
+                if (display != null && display.fullscreen && profile != null && !model.locked(profile)) {
+                    Browser(model, display, profile, rows.filterNot(model::locked))
                     SiteDialogs(model.requests, profile.identity())
                 } else {
-                    Dashboard(model, rows, state, filters)
+                    if (model.monitoring) Monitor(model, rows) {
+                        BrandHeader(model, { settings = true }, false)
+                    } else Dashboard(model, rows, state, filters) { settings = true }
                 }
-                if (model.chooseTab) TabDialog(model, rows)
+                if (settings) Settings(model) { settings = false }
+                if (model.chooseTab) TabDialog(model, rows.filterNot(model::locked))
+                PreviewTransition(model, display)
             }
         }
     }
@@ -96,7 +110,7 @@ fun SekatApp(model: BrowserModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, filters: Filters) {
+private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, filters: Filters, settings: () -> Unit) {
     val grid by model.grid.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf(emptySet<String>()) }
@@ -123,36 +137,19 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
     }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SekatLogo(background = MaterialTheme.colorScheme.background)
-            Spacer(Modifier.width(8.dp))
-            Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-            IconButton(onClick = model::toggleGrid) {
-                val label = if (grid) "Tampilan daftar" else "Tampilan kisi"
-                val ink = MaterialTheme.colorScheme.onBackground
-                Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
-                    val step = size.width / 2
-                    for (r in 0..1) for (c in 0..1) {
-                        val w = if (grid) (if (c == 0) .22f else .66f) else .43f
-                        val x = if (grid && c == 1) .34f else c * .57f
-                        drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
-                            Size(size.width * w, step * .74f), CornerRadius(3f))
-                    }
-                }
-            }
-        }
+        BrandHeader(model, settings, true)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Profil", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            Text(tr("Profil", "Profiles"), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Text("  ${matches.size}", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(filters.query, { filters.query = it; top() },
             Modifier.fillMaxWidth().testTag("search"), singleLine = true,
-            placeholder = { Text("Cari nama, grup, atau domain") }, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text(tr("Cari nama, grup, atau domain", "Search name, group or domain")) }, shape = RoundedCornerShape(16.dp),
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = {
                 if (filters.query.isNotEmpty()) IconButton(onClick = { filters.query = ""; top() }) {
-                    Icon(Icons.Default.Close, "Bersihkan pencarian")
+                    Icon(Icons.Default.Close, tr("Bersihkan pencarian", "Clear search"))
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
@@ -162,8 +159,8 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             ))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GroupFilter("Semua", filters.group == null && !filters.pinned, ::reset)
-            GroupFilter("Disematkan", filters.pinned) { filters.pinned = !filters.pinned; top() }
+            GroupFilter(tr("Semua", "All"), filters.group == null && !filters.pinned, ::reset)
+            GroupFilter(tr("Disematkan", "Pinned"), filters.pinned) { filters.pinned = !filters.pinned; top() }
             rows.map { it.groupName }.distinct().filter { it.isNotEmpty() }.forEach { group ->
                 GroupFilter(group, filters.group == group) {
                     filters.group = group.takeUnless { it == filters.group }
@@ -171,13 +168,13 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
                 }
             }
         }
-        if (!model.supported) Text("Perbarui Android System WebView untuk menggunakan profil terpisah.",
+        if (!model.supported) Text(tr("Perbarui Android System WebView untuk menggunakan profil terpisah.", "Update Android System WebView to use separate profiles."),
             color = MaterialTheme.colorScheme.error)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!model.ready && !model.busy) Button(onClick = model::start) { Text("Coba muat profil lagi") }
+        if (!model.ready && !model.busy) Button(onClick = model::start) { Text(tr("Coba muat profil lagi", "Retry loading profiles")) }
         if (model.ready && matches.isEmpty()) {
-            Text(if (rows.isEmpty()) "Buat profil pertama Anda." else "Tidak ada profil yang cocok.")
-            if (rows.isNotEmpty()) TextButton(onClick = ::reset) { Text("Reset filter") }
+            Text(if (rows.isEmpty()) tr("Buat profil pertama Anda.", "Create your first profile.") else tr("Tidak ada profil yang cocok.", "No matching profiles."))
+            if (rows.isNotEmpty()) TextButton(onClick = ::reset) { Text(tr("Reset filter", "Reset filters")) }
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (grid) 2 else 1),
@@ -186,7 +183,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
-            items(matches, key = { it.id }, span = { item ->
+            items(matches, key = { it.id }, contentType = { "profile" }, span = { item ->
                 GridItemSpan(if (item.id == model.expanded || item.pending) maxLineSpan else 1)
             }) { row ->
                 ProfileCard(model, row, grid && row.id != model.expanded && !row.pending,
@@ -199,31 +196,32 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (selection.isEmpty()) {
-                    TextButton(onClick = { top() }) { Text("Profil") }
+                    TextButton(onClick = { top() }) { Text(tr("Profil", "Profiles")) }
                     FilledIconButton(onClick = { creating = true }, enabled = model.ready && !model.busy,
                         modifier = Modifier.size(52.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.onSurface,
                             contentColor = MaterialTheme.colorScheme.surface)) {
-                        Icon(Icons.Default.Add, "Tambah profil", Modifier.size(32.dp))
+                        Icon(Icons.Default.Add, tr("Tambah profil", "Add profile"), Modifier.size(32.dp))
                     }
-                    TextButton(enabled = matches.any { !it.pending }, onClick = {
-                        selection = matches.filterNot { it.pending }.map { it.id }.toSet()
-                    }) { Text("Pilih semua") }
+                    TextButton(onClick = { model.showMonitor(true) }) { Text("Monitor") }
                 } else {
-                    IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Default.Close, "Batal memilih") }
-                    Text("${selection.size} dipilih")
+                    IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Default.Close, tr("Batal memilih", "Cancel selection")) }
+                    TextButton(modifier = Modifier.testTag("select-all"), onClick = {
+                        selection = matches.filter { !it.pending && !model.locked(it) }.map { it.id }.toSet()
+                    }) { Text(tr("Semua", "All") + " (${selection.size})") }
+                    TextButton(onClick = { model.addToMonitor(selection) }, enabled = !model.busy) { Text("Monitor") }
                     val pin = rows.any { it.id in selection && !it.pinned }
                     TextButton(enabled = !model.busy, onClick = {
                         model.pin(selection, pin)
                         selection = emptySet()
-                    }) { Text(if (pin) "Sematkan" else "Lepas pin") }
+                    }) { Text(if (pin) tr("Sematkan", "Pin") else tr("Lepas pin", "Unpin")) }
                 }
             }
         }
     }
     val original = rows.find { it.id == editing }
-    if (creating || original != null) ProfileEditor(model, rows, original, filters.group.orEmpty(),
+    if (!model.appLocked && (creating || (original != null && !model.locked(original)))) ProfileEditor(model, rows, original, filters.group.orEmpty(),
         dismiss = { creating = false; editing = null },
         saved = { creating = false; editing = null; reset() })
 }
@@ -237,7 +235,7 @@ private class Filters {
 private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $groupName"
 
 @Composable
-private fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
+internal fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
     FilterChip(
         selected = selected, onClick = choose, label = { Text(label) },
         modifier = Modifier.testTag("filter-$label"),
@@ -258,18 +256,31 @@ private fun ProfileCard(
 ) {
     val tab = remember(profile.id) { Tab(profile.id) }
     val expanded = model.expanded == profile.id
+    val activity = LocalActivity.current as MainActivity
     val pinned = profile.pinned
+    if (model.locked(profile)) {
+        Surface(shape = cardShape) {
+            Column(Modifier.padding(16.dp)) {
+                ProfileAvatar(profile.avatarKey)
+                Text(profile.identity(), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { activity.authenticate { model.authenticated(profile.id) } }) {
+                    Text(tr("Buka kunci", "Unlock"))
+                }
+            }
+        }
+        return
+    }
     val available = model.supported && !model.busy && !profile.pending
     var menu by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf(false) }
 
-    val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(EXPAND_MS), label = "chevron")
+    val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(if (model.reduced) 0 else EXPAND_MS), label = "chevron")
     Surface(shape = cardShape, shadowElevation = 1.dp,
         color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().animateContentSize(tween(EXPAND_MS)).padding(if (compact) 10.dp else 14.dp)) {
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(if (model.reduced) 0 else EXPAND_MS)).padding(if (compact) 10.dp else 14.dp)) {
             val action = Modifier.combinedClickable(
-                enabled = available, onClickLabel = if (choosing) "Pilih profil" else "Buka profil",
-                onLongClickLabel = "Pilih beberapa profil", onLongClick = toggle,
+                enabled = available, onClickLabel = if (choosing) tr("Pilih profil", "Select profile") else tr("Buka profil", "Open profile"),
+                onLongClickLabel = tr("Pilih beberapa profil", "Select multiple profiles"), onLongClick = toggle,
                 onClick = { if (choosing) toggle() else model.open(tab) },
             )
             @Composable fun Identity() {
@@ -294,25 +305,39 @@ private fun ProfileCard(
                 } else if (!profile.pending) {
                     IconButton(onClick = { model.togglePreview(profile.id) }, enabled = available) {
                         Icon(Icons.Default.KeyboardArrowDown,
-                            if (expanded) "Tutup pratinjau ${profile.name}" else "Lihat pratinjau ${profile.name}",
+                            if (expanded) tr("Tutup pratinjau ${profile.name}", "Close preview of ${profile.name}") else tr("Lihat pratinjau ${profile.name}", "Preview ${profile.name}"),
                             Modifier.graphicsLayer { rotationZ = angle })
                     }
                     Box {
                         IconButton(onClick = { menu = true }, enabled = available) {
-                            Icon(Icons.Default.MoreVert, "Menu ${profile.name}")
+                            Icon(Icons.Default.MoreVert, tr("Menu ${profile.name}", "Menu ${profile.name}"))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit profil") }, onClick = {
+                            DropdownMenuItem(text = { Text(tr("Edit profil", "Edit profile")) }, onClick = {
                                 menu = false
                                 edit()
                             })
-                            DropdownMenuItem(text = { Text(if (pinned) "Lepas pin" else "Pin sesi") },
+                            DropdownMenuItem(text = { Text(if (pinned) tr("Lepas pin", "Unpin") else tr("Pin sesi", "Pin session")) },
                                 onClick = { model.pin(setOf(profile.id), !pinned); menu = false })
+                            val joined = profile.id in model.monitorIds
+                            DropdownMenuItem(text = { Text(if (joined) tr("Keluar dari Monitor", "Remove from Monitor")
+                                else tr("Tambah ke Monitor", "Add to Monitor")) }, onClick = {
+                                menu = false
+                                if (joined) model.removeMonitor(profile.id) else model.addToMonitor(setOf(profile.id))
+                            })
+                            DropdownMenuItem(text = { Text(if (profile.protectedAccess)
+                                tr("Nonaktifkan kunci", "Remove lock") else tr("Kunci profil", "Lock profile")) },
+                                onClick = {
+                                    menu = false
+                                    activity.authenticate { model.protect(profile, !profile.protectedAccess) }
+                                })
+                            if (profile.protectedAccess) DropdownMenuItem(text = { Text(tr("Kunci sekarang", "Lock now")) },
+                                onClick = { menu = false; model.lockNow() })
                             if (tab in model.openTabs) {
-                                DropdownMenuItem(text = { Text("Lepas sesi") },
+                                DropdownMenuItem(text = { Text(tr("Lepas sesi", "Release session")) },
                                     onClick = { menu = false; model.release(tab) })
                             }
-                            DropdownMenuItem(text = { Text("Hapus data profil") },
+                            DropdownMenuItem(text = { Text(tr("Hapus data profil", "Clear profile data")) },
                                 onClick = { menu = false; erase = true })
                         }
                     }
@@ -321,27 +346,27 @@ private fun ProfileCard(
             if (profile.pending) {
                 val cleared = profile.id in model.cleared
                 if (cleared) {
-                    Text("Profil telah dihapus dari WebView. Pembersihan disk dapat berlanjut.")
+                    Text(tr("Profil telah dihapus dari WebView. Pembersihan disk dapat berlanjut.", "Profile removed from WebView. Disk cleanup may continue."))
                     TextButton(enabled = !model.busy, onClick = { model.discard(profile) }) {
-                        Text("Hapus dari daftar")
+                        Text(tr("Hapus dari daftar", "Remove from list"))
                     }
                     OutlinedButton(onClick = { edit() }, enabled = !model.busy) {
-                        Text("Buat profil pengganti")
+                        Text(tr("Buat profil pengganti", "Create replacement profile"))
                     }
                 } else {
-                    Text("Profil diblokir sampai penghapusan WebView berhasil.")
-                    TextButton(onClick = model::retryCleanup, enabled = model.supported && !model.busy) { Text("Coba hapus lagi") }
+                    Text(tr("Profil diblokir sampai penghapusan WebView berhasil.", "Profile blocked until WebView deletion succeeds."))
+                    TextButton(onClick = model::retryCleanup, enabled = model.supported && !model.busy) { Text(tr("Coba hapus lagi", "Retry deletion")) }
                 }
             } else if (expanded) {
                 Spacer(Modifier.height(12.dp))
                 Preview(model, tab, Modifier.fillMaxWidth().height(300.dp).clip(previewShape))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (model.screen?.ticket?.tab == tab) {
-                        TextButton(onClick = { model.release(tab) }) { Text("Lepas sesi") }
+                        TextButton(onClick = { model.release(tab) }) { Text(tr("Lepas sesi", "Release session")) }
                     } else {
-                        TextButton(onClick = { model.open(tab, false) }) { Text("Muat") }
+                        TextButton(onClick = { model.open(tab, false) }) { Text(tr("Muat", "Load")) }
                     }
-                    TextButton(onClick = { model.open(tab) }) { Text("Layar penuh") }
+                    TextButton(onClick = { model.open(tab) }) { Text(tr("Layar penuh", "Full screen")) }
                 }
             }
         }
@@ -349,20 +374,20 @@ private fun ProfileCard(
 
     if (erase) AlertDialog(
         onDismissRequest = { erase = false },
-        title = { Text("Hapus data ${profile.identity()}?") },
-        text = { Text("Semua tab profil ini akan ditutup. Data situs WebView profil ini akan dihapus dan profil lama tidak dapat dibuka lagi.") },
+        title = { Text(tr("Hapus data ${profile.identity()}?", "Clear data for ${profile.identity()}?")) },
+        text = { Text(tr("Semua tab profil ini akan ditutup. Data situs WebView profil ini akan dihapus dan profil lama tidak dapat dibuka lagi.", "All tabs in this profile will close. WebView site data will be deleted and the old profile will be inaccessible.")) },
         confirmButton = {
-            TextButton(onClick = { erase = false; model.erase(profile) }) { Text("Hapus data") }
+            TextButton(onClick = { erase = false; model.erase(profile) }) { Text(tr("Hapus data", "Clear data")) }
         },
-        dismissButton = { TextButton(onClick = { erase = false }) { Text("Batal") } },
+        dismissButton = { TextButton(onClick = { erase = false }) { Text(tr("Batal", "Cancel")) } },
     )
 
 }
 
 @Composable
-private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: String) {
+internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: String) {
     val frame = model.snapshot(tab)
-    val selected = model.screen?.takeIf { it.ticket.tab == tab }
+    val selected = model.preview(tab)
     var fresh by remember(frame, selected) {
         mutableStateOf(frame != null && frame.liveFor(selected?.ticket, SystemClock.elapsedRealtime()) > 0)
     }
@@ -373,17 +398,43 @@ private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: Str
         }
     }
     val text = when {
-        !model.supported -> "Tidak didukung"
-        selected?.page?.failed == true -> "Gagal memuat"
+        !model.supported -> tr("Tidak didukung", "Unsupported")
+        selected?.page?.failed == true -> tr("Gagal memuat", "Failed to load")
         frame != null && selected != null && frame.ticket == selected.ticket &&
             selected.page.painted && fresh -> "Live"
         frame != null -> "Snapshot · " + remember(frame.at) {
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(frame.at))
         }
-        selected != null -> if (selected.page.loading) "Memuat…" else "Menunggu cuplikan"
-        tab in model.openTabs -> "Siaga"
-        else -> origin(homepage)?.removePrefix("https://") ?: "Beranda"
+        selected != null -> if (selected.page.loading) tr("Memuat…", "Loading…") else tr("Menunggu cuplikan", "Waiting for snapshot")
+        tab in model.openTabs -> tr("Siaga", "Standby")
+        else -> origin(homepage)?.removePrefix("https://") ?: tr("Beranda", "Home")
     }
-    Text(if (pinned) "$text · Pin" else text, style = MaterialTheme.typography.bodySmall,
+    Text(if (pinned) tr("$text · Pin", "$text · Pinned") else text, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun BrandHeader(model: BrowserModel, settings: () -> Unit, showGrid: Boolean) {
+    val grid by model.grid.collectAsStateWithLifecycle()
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SekatLogo(background = MaterialTheme.colorScheme.background)
+            Spacer(Modifier.width(8.dp))
+            Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+            IconButton(onClick = settings) {
+                Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
+            }
+            if (showGrid) IconButton(onClick = model::toggleGrid) {
+                val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
+                val ink = MaterialTheme.colorScheme.onBackground
+                Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
+                    val step = size.width / 2
+                    for (r in 0..1) for (c in 0..1) {
+                        val w = if (grid) (if (c == 0) .22f else .66f) else .43f
+                        val x = if (grid && c == 1) .34f else c * .57f
+                        drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
+                            Size(size.width * w, step * .74f), CornerRadius(3f))
+                    }
+                }
+            }
+        }
 }

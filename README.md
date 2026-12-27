@@ -8,6 +8,7 @@ Mulai setiap sesi dengan [AGENTS.md](AGENTS.md) dan [PROGRESS.md](PROGRESS.md). 
 | [PROGRESS.md](PROGRESS.md) | Membaca dan memperbarui checklist, bukti serta langkah berikutnya |
 | [DECISIONS.md](DECISIONS.md) | Memeriksa alasan keputusan, kandidat versi dan pertanyaan terbuka |
 | [CHANGELOG.md](CHANGELOG.md) | Meninjau riwayat perubahan proyek |
+| [BETA.md](BETA.md) | Memakai Monitor, proteksi dan memeriksa hasil pengujian fase 2–3 |
 
 ## Mengelola profil
 

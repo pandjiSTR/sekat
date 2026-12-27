@@ -16,11 +16,12 @@ data class Profile(
     @ColumnInfo(defaultValue = "''") val groupName: String = "",
     @ColumnInfo(defaultValue = "'https://muse.ai/'") val homepage: String = HOME,
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val protectedAccess: Boolean = false,
 ) {
     fun markPending() = copy(pending = true)
     fun replacement(): Profile {
         check(pending && slot != null)
-        return copy(id = UUID.randomUUID().toString(), pending = false)
+        return copy(id = UUID.randomUUID().toString(), pending = false, protectedAccess = false)
     }
 }
 
@@ -37,8 +38,35 @@ val PROFILE_MIGRATION = object : Migration(1, 2) {
     }
 }
 
+@Entity(foreignKeys = [ForeignKey(entity = Profile::class, parentColumns = ["id"],
+    childColumns = ["profileId"], onDelete = ForeignKey.CASCADE)])
+data class MonitorEntry(@PrimaryKey val profileId: String)
+
+val MONITOR_MIGRATION = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Profile ADD COLUMN protectedAccess INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE TABLE MonitorEntry (profileId TEXT NOT NULL PRIMARY KEY, " +
+            "FOREIGN KEY(profileId) REFERENCES Profile(id) ON DELETE CASCADE)")
+    }
+}
+
 @Dao
 abstract class Profiles {
+    @Query("SELECT profileId FROM MonitorEntry")
+    abstract suspend fun monitored(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun join(entries: List<MonitorEntry>)
+
+    @Query("DELETE FROM MonitorEntry WHERE profileId = :id")
+    abstract suspend fun leave(id: String)
+
+    @Transaction
+    open suspend fun beginErase(item: Profile) {
+        leave(item.id)
+        update(item.markPending().copy(protectedAccess = false))
+    }
+
     @Query("SELECT * FROM Profile ORDER BY slot")
     abstract suspend fun all(): List<Profile>
 

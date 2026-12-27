@@ -1,9 +1,17 @@
 package id.sekat.app.ui
 
+import id.sekat.app.tr
 import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import android.widget.FrameLayout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,27 +86,62 @@ fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifie
 }
 
 @Composable
-fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier) {
-    val display = model.screen?.takeIf { it.ticket.tab == tab && !it.fullscreen }
+fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier,
+    promote: Boolean = false, onPromote: () -> Unit = {}) {
+    val display = model.preview(tab)
     val frame = model.snapshot(tab)
-    Box(modifier) {
+    DisposableEffect(tab) { onDispose { model.previewBounds.remove(tab) } }
+    Box(modifier.onGloballyPositioned { model.previewBounds[tab] = it.boundsInRoot() }) {
         if (display != null) Renderer(model, display, Modifier.matchParentSize())
         // This opaque sibling owns touch and accessibility. Only validated pixels are exposed.
         Box(
             Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)
-                .clickable(onClickLabel = "Buka layar penuh") { model.open(tab) },
+                .testTag("preview-${tab.profileId}")
+                .clickable(onClickLabel = if (promote) id.sekat.app.tr("Fokuskan profil", "Focus profile")
+                    else tr("Buka layar penuh", "Open full screen")) { if (promote) onPromote() else model.open(tab) },
             contentAlignment = Alignment.Center,
         ) {
             when {
                 frame != null -> Image(
-                    frame.pixels.asImageBitmap(), "Pratinjau hanya-baca",
+                    frame.pixels.asImageBitmap(), tr("Pratinjau hanya-baca", "Read-only preview"),
                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit
                 )
-                display?.page?.failed == true -> Text("Halaman gagal dimuat")
-                display == null -> Text("Belum ada cuplikan")
-                !display.page.loading -> Text("Cuplikan belum tersedia. Ketuk untuk membuka situs.")
-                else -> Text("Menunggu tampilan situs…")
+                display?.page?.failed == true -> Text(tr("Halaman gagal dimuat", "Page failed to load"))
+                display == null -> Text(tr("Belum ada cuplikan", "No snapshot yet"))
+                !display.page.loading -> Text(tr("Cuplikan belum tersedia. Ketuk untuk membuka situs.", "No preview yet. Tap to open the site."))
+                else -> Text(tr("Menunggu tampilan situs…", "Waiting for the page…"))
             }
         }
+    }
+}
+
+/** Only the original tab's validated in-memory frame can cover its live renderer. */
+@Composable
+fun PreviewTransition(model: BrowserModel, display: Display?) {
+    val (tab, start) = model.transitionFrom ?: return
+    val forward = display?.fullscreen == true
+    val frame = model.snapshot(tab)
+    var container by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val progress = remember(tab, forward) { Animatable(if (forward) 0f else 1f) }
+    LaunchedEffect(tab, forward, container) {
+        if (container == null) return@LaunchedEffect
+        if (!model.reduced && frame != null) progress.animateTo(if (forward) 1f else 0f, tween(350))
+        if (!forward) model.transitionFrom = null
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { container = it.boundsInRoot() }) {
+        val end = container ?: return@Box
+        if (frame == null || model.reduced || end.isEmpty || start.isEmpty ||
+            (forward && display?.ticket?.tab != tab) ||
+            (!forward && model.preview(tab) == null && tab !in model.previewBounds)) return@Box
+        Image(frame.pixels.asImageBitmap(), null, contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val t = progress.value
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = t + (1f - t) * start.width / end.width
+                scaleY = t + (1f - t) * start.height / end.height
+                translationX = (start.left - end.left) * (1f - t)
+                translationY = (start.top - end.top) * (1f - t)
+                alpha = (1f - t).times(4f).coerceIn(0f, 1f)
+            }.background(MaterialTheme.colorScheme.surface))
     }
 }

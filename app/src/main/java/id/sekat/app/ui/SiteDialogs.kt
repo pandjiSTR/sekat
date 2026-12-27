@@ -1,5 +1,6 @@
 package id.sekat.app.ui
 
+import id.sekat.app.tr
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.LocalActivity
@@ -45,12 +46,12 @@ fun SiteDialogs(requests: SiteRequests, profile: String) {
                         Text(request.message)
                         if (request.action == Action.LOCATION &&
                             activity?.shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION) == true) {
-                            Text("Android memerlukan izin lokasi untuk membagikannya ke situs ini. Anda tetap dapat menjelajah tanpa memberikan izin.")
+                            Text(tr("Android memerlukan izin lokasi untuk membagikannya ke situs ini. Anda tetap dapat menjelajah tanpa memberikan izin.", "Android needs location permission to share location with this site. You can still browse without granting it."))
                         }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { requests.answer(request, false) }) { Text("Batal") }
+                    TextButton(onClick = { requests.answer(request, false) }) { Text(tr("Batal", "Cancel")) }
                 },
                 confirmButton = {
                     TextButton(onClick = {
@@ -69,7 +70,7 @@ fun SiteDialogs(requests: SiteRequests, profile: String) {
                         } catch (_: android.content.ActivityNotFoundException) {
                             requests.answer(request, false)
                         }
-                    }) { Text(if (request.action == Action.LOCATION) "Izinkan" else "Lanjutkan") }
+                    }) { Text(if (request.action == Action.LOCATION) tr("Izinkan", "Allow") else tr("Lanjutkan", "Continue")) }
                 },
             )
         }

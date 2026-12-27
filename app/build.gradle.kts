@@ -14,11 +14,24 @@ android {
         applicationId = "id.sekat.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0-profiles"
+        versionCode = 4
+        versionName = "0.3.0-beta01"
+        buildConfigField("int", "LIVE_LIMIT", "3")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    buildTypes {
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("int", "LIVE_LIMIT", "5")
+        }
+    }
+    testBuildType = if (providers.gradleProperty("sekatMeasure").isPresent) "benchmark" else "debug"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

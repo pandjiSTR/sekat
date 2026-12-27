@@ -4,6 +4,12 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 28 Desember 2026 · Fase 2 dan 3
+
+- Tambah Monitor persisten, Fokus, Tumpuk, Kisi, kontrol jeda, hitungan Live dan Snapshot serta transisi preview.
+- Tambah tema, bahasa, Plus Jakarta Sans, proteksi profil dan aplikasi, perlindungan recent apps dan pembuangan frame saat logout terdeteksi.
+- Tambah skenario fungsional dan pengukuran terpisah pada emulator CI. Lihat [protokol dan batas pengujian](BETA.md).
+
 ### 28 Desember 2026 · Fase 1
 
 - Tambahkan pembuatan satu atau banyak profil, edit grup dan beranda HTTPS, validasi nama per grup serta pin persisten.

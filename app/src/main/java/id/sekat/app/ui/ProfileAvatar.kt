@@ -16,7 +16,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.res.stringResource
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import id.sekat.app.english
+import java.util.Locale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import id.sekat.app.R
@@ -49,6 +53,12 @@ fun ProfileAvatar(avatarKey: String?, modifier: Modifier = Modifier, description
 @Composable
 fun AvatarSelector(selectedKey: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val current = CatAvatar.resolve(selectedKey)
+    val context = LocalContext.current
+    val resources = remember(context, english) {
+        val configuration = Configuration(context.resources.configuration)
+        configuration.setLocale(Locale.forLanguageTag(if (english) "en" else "id"))
+        context.createConfigurationContext(configuration).resources
+    }
     Column(modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
         ProfileAvatar(current.key, Modifier.size(96.dp))
         Spacer(Modifier.height(12.dp))
@@ -65,7 +75,7 @@ fun AvatarSelector(selectedKey: String?, onSelect: (String) -> Unit, modifier: M
                         .selectable(selected, role = Role.RadioButton, onClick = { onSelect(avatar.key) })
                         .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
                         .padding(5.dp).scale(scale),
-                    stringResource(avatar.label)
+                    resources.getString(avatar.label)
                 )
             }
         }

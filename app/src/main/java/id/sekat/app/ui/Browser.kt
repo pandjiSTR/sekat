@@ -1,5 +1,6 @@
 package id.sekat.app.ui
 
+import id.sekat.app.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,11 +41,11 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                     Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 ) {
-                    Text("Halaman tidak dapat dibuka", style = MaterialTheme.typography.titleLarge)
-                    Text(if (page.securityError) "Koneksi aman gagal. Periksa alamat situs dan waktu perangkat."
-                        else "Periksa koneksi dan alamat HTTPS. Jika login dibatasi, coba metode email resmi yang tersedia di situs.")
-                    Button(onClick = { page.session.reload() }) { Text("Coba lagi") }
-                    TextButton(onClick = { model.navigate(HOME) }) { Text("Buka Muse.ai") }
+                    Text(tr("Halaman tidak dapat dibuka", "Unable to open page"), style = MaterialTheme.typography.titleLarge)
+                    Text(if (page.securityError) tr("Koneksi aman gagal. Periksa alamat situs dan waktu perangkat.", "Secure connection failed. Check the address and device time.")
+                        else tr("Periksa koneksi dan alamat HTTPS. Jika login dibatasi, coba metode email resmi yang tersedia di situs.", "Check your connection and the HTTPS address. If sign-in is restricted, try an official email option."))
+                    Button(onClick = { page.session.reload() }) { Text(tr("Coba lagi", "Retry")) }
+                    TextButton(onClick = { model.navigate(HOME) }) { Text(tr("Buka Muse.ai", "Open Muse.ai")) }
                 }
             }
         }
@@ -53,7 +54,7 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).heightIn(min = 56.dp)
-                            .clickable(onClickLabel = "Pindah profil") { switch = true },
+                            .clickable(onClickLabel = tr("Pindah profil", "Switch profile")) { switch = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(40.dp))
@@ -65,23 +66,23 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                         }
                     }
                     TextButton(onClick = { model.chooseTab = true }) {
-                        Text("Tab (${model.openTabs.count { it.profileId == profile.id }})")
+                        Text(tr("Tab (${model.openTabs.count { it.profileId == profile.id }})", "Tabs (${model.openTabs.count { it.profileId == profile.id }})"))
                     }
-                    IconButton(onClick = model::dashboard) { Icon(Icons.Default.Close, "Kembali ke profil") }
+                    IconButton(onClick = model::dashboard) { Icon(Icons.Default.Close, tr("Kembali ke profil", "Back to profiles")) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = model::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") }
+                    IconButton(onClick = model::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Kembali", "Back")) }
                     IconButton(onClick = { page.session.goForward() }, enabled = page.forward) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, "Maju")
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, tr("Maju", "Forward"))
                     }
                     Text(
-                        page.site?.removePrefix("https://") ?: "Alamat HTTPS",
-                        Modifier.weight(1f).clickable(onClickLabel = "Buka alamat") { address = true }
+                        page.site?.removePrefix("https://") ?: tr("Alamat HTTPS", "HTTPS address"),
+                        Modifier.weight(1f).clickable(onClickLabel = tr("Buka alamat", "Open address")) { address = true }
                             .padding(vertical = 14.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     IconButton(onClick = { page.session.reload() }) {
-                        Icon(Icons.Default.Refresh, "Muat ulang")
+                        Icon(Icons.Default.Refresh, tr("Muat ulang", "Reload"))
                     }
                 }
             }
@@ -91,39 +92,39 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
         var url by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { address = false },
-            title = { Text("Buka alamat") },
+            title = { Text(tr("Buka alamat", "Open address")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     page.site?.let { Text(it) }
                     OutlinedTextField(
                         value = url, onValueChange = { url = it }, singleLine = true,
-                        label = { Text("Alamat HTTPS") },
+                        label = { Text(tr("Alamat HTTPS", "HTTPS address")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
-                    TextButton(onClick = { address = false; model.navigate(profile.homepage) }) { Text("Buka beranda profil") }
-                    TextButton(onClick = { address = false; model.openTab(profile.id) }) { Text("Tab baru di profil ini") }
-                    Text("Masuk langsung di muse.ai dengan email atau nomor ponsel jika ditawarkan. Jika penyedia memblokir login di browser ini, gunakan metode lain yang tersedia di situs.",
+                    TextButton(onClick = { address = false; model.navigate(profile.homepage) }) { Text(tr("Buka beranda profil", "Open profile homepage")) }
+                    TextButton(onClick = { address = false; model.openTab(profile.id) }) { Text(tr("Tab baru di profil ini", "New tab in this profile")) }
+                    Text(tr("Masuk langsung di muse.ai dengan email atau nomor ponsel jika ditawarkan. Jika penyedia memblokir login di browser ini, gunakan metode lain yang tersedia di situs.", "Sign in at muse.ai by email or phone if offered. If the provider blocks embedded sign-in, use a method supported by the site."),
                         style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { address = false; model.navigate(url) }, enabled = url.isNotBlank()) {
-                    Text("Buka")
+                    Text(tr("Buka", "Open"))
                 }
             },
-            dismissButton = { TextButton(onClick = { address = false }) { Text("Batal") } },
+            dismissButton = { TextButton(onClick = { address = false }) { Text(tr("Batal", "Cancel")) } },
         )
     }
     if (switch) AlertDialog(
         onDismissRequest = { switch = false },
-        title = { Text("Pindah profil") },
+        title = { Text(tr("Pindah profil", "Switch profile")) },
         text = {
             Column {
-                Text("Simpan draf penting. Halaman dapat dimuat ulang jika memori menipis.")
+                Text(tr("Simpan draf penting. Halaman dapat dimuat ulang jika memori menipis.", "Save important drafts. Pages may reload when memory is low."))
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Cari profil") }, singleLine = true)
+                    label = { Text(tr("Cari profil", "Search profiles")) }, singleLine = true)
                 val candidates = rows.filter { !it.pending && it.matches(search) }.sortedByDescending { it.pinned }
-                if (candidates.isEmpty()) Text("Tidak ada profil yang cocok.")
+                if (candidates.isEmpty()) Text(tr("Tidak ada profil yang cocok.", "No matching profiles."))
                 LazyColumn(Modifier.heightIn(max = 300.dp)) {
                 items(candidates, key = { it.id }) { target ->
                     Row(
@@ -146,7 +147,7 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { switch = false }) { Text("Tutup") } },
+        confirmButton = { TextButton(onClick = { switch = false }) { Text(tr("Tutup", "Close")) } },
     )
 }
 
@@ -154,25 +155,25 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
 fun TabDialog(model: BrowserModel, profiles: List<Profile>) {
     AlertDialog(
         onDismissRequest = { model.chooseTab = false },
-        title = { Text("Sesi dan tab aktif") },
+        title = { Text(tr("Sesi dan tab aktif", "Active sessions and tabs")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Menutup tab atau melepas sesi dapat menghilangkan draf. Jika penuh, tutup satu tab lalu coba lagi.")
+                Text(tr("Menutup tab atau melepas sesi dapat menghilangkan draf. Jika penuh, tutup satu tab lalu coba lagi.", "Closing a tab or releasing a session can discard a draft. If full, close a tab and try again."))
                 model.openTabs.forEachIndexed { index, tab ->
                     val profile = profiles.find { it.id == tab.profileId && !it.pending } ?: return@forEachIndexed
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(36.dp))
                         TextButton(onClick = { model.chooseTab = false; model.open(tab) }, modifier = Modifier.weight(1f)) {
                             Text(listOf(profile.name, profile.groupName,
-                                if (tab.main) "Utama" else "Tab ${index + 1}").filter { it.isNotEmpty() }.joinToString(" · "))
+                                if (tab.main) tr("Utama", "Main") else "Tab ${index + 1}").filter { it.isNotEmpty() }.joinToString(" · "))
                         }
                         TextButton(onClick = { model.chooseTab = false; model.release(tab) }) {
-                            Text(if (tab.main) "Lepas" else "Tutup")
+                            Text(if (tab.main) tr("Lepas", "Release") else tr("Tutup", "Close"))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { model.chooseTab = false }) { Text("Selesai") } },
+        confirmButton = { TextButton(onClick = { model.chooseTab = false }) { Text(tr("Selesai", "Done")) } },
     )
 }
