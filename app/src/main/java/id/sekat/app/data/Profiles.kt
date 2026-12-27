@@ -133,7 +133,7 @@ fun initialProfile(slot: Int, previous: List<Profile>): Profile {
             if (slot == 0) "glasses" else "astronaut")
 }
 
-@Database(entities = [Profile::class, ProfileGroup::class], version = 2, exportSchema = false)
+@Database(entities = [Profile::class, ProfileGroup::class, MonitorEntry::class], version = 3, exportSchema = false)
 abstract class ProfileDatabase : RoomDatabase() {
     abstract fun profiles(): Profiles
 }
