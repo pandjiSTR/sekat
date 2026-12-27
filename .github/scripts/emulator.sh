@@ -7,8 +7,20 @@ report() {
 }
 report "### Sekat · API 36 · x86_64 · $GITHUB_SHA"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name sekat \
   --package "system-images;android-36;google_apis;x86_64" --device pixel_6 <<<no
+if [[ ! -f "$ANDROID_AVD_HOME/sekat.ini" ]]; then
+  # Some command-line tools use the XDG config directory even with ANDROID_USER_HOME.
+  config=$(find "$HOME" "$RUNNER_TEMP" -type f -name sekat.ini -print -quit)
+  test -n "$config"
+  export ANDROID_AVD_HOME
+  ANDROID_AVD_HOME=$(dirname "$config")
+fi
+emulator -list-avds | grep -Fx sekat
 adb start-server
 emulator -avd sekat -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader -accel on -cores 2 -memory 3072 -camera-back none -camera-front none \
