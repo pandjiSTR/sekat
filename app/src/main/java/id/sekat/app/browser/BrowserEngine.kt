@@ -9,24 +9,24 @@ import androidx.webkit.WebViewFeature
 
 /** Android supplies the renderer. Every browser view, including secondary tabs, starts here. */
 class BrowserEngine {
-    val supported = runCatching {
-        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-    }.getOrDefault(false)
+    val supported by lazy {
+        runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
+    }
 
     @MainThread
     fun create(tab: Tab, context: MutableContextWrapper): WebView {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            error("WebView profiles unavailable")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            val view = WebView(context)
+            try {
+                WebViewCompat.setProfile(view, tab.contextId)
+                check(WebViewCompat.getProfile(view).name == tab.contextId)
+                return view
+            } catch (failure: Exception) {
+                view.destroy()
+                throw failure
+            }
         }
-        val view = WebView(context)
-        try {
-            WebViewCompat.setProfile(view, tab.contextId)
-            check(WebViewCompat.getProfile(view).name == tab.contextId)
-            return view
-        } catch (failure: Exception) {
-            view.destroy()
-            throw failure
-        }
+        error("WebView profiles unavailable")
     }
 
     @MainThread

@@ -9,6 +9,7 @@ import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.core.graphics.createBitmap
 import android.webkit.WebView
 import android.os.SystemClock
 import androidx.compose.runtime.*
@@ -33,7 +34,9 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
     private val dao = database.profiles()
     private val engine = BrowserEngine()
-    val supported get() = engine.supported
+    private val capabilities = viewModelScope.async(Dispatchers.Default) { engine.supported }
+    var supported by mutableStateOf(false)
+        private set
     val liveLimit = BuildConfig.LIVE_LIMIT
     private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, capacity = liveLimit, dispose = WebPage::close)
     private val frames = FrameCache<Bitmap>()
@@ -286,6 +289,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             try { old.profiles().all() } finally { old.close() }
         } else emptyList()
         val profiles = dao.initialize(previous)
+        supported = capabilities.await()
         if (supported) profiles.filter { it.pending }.forEach { clearContext(it) }
     }
 
@@ -494,7 +498,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                     try {
                         if (!valid() || view.width <= 0 || view.height <= 0) return
                         val scale = minOf(1f, 640f / view.width, 1280f / view.height)
-                        val bitmap = Bitmap.createBitmap(
+                        val bitmap = createBitmap(
                             (view.width * scale).toInt().coerceAtLeast(1),
                             (view.height * scale).toInt().coerceAtLeast(1),
                             Bitmap.Config.ARGB_8888,

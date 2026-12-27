@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.remember
 import id.sekat.app.english
 import java.util.Locale
@@ -54,8 +55,9 @@ fun ProfileAvatar(avatarKey: String?, modifier: Modifier = Modifier, description
 fun AvatarSelector(selectedKey: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val current = CatAvatar.resolve(selectedKey)
     val context = LocalContext.current
-    val resources = remember(context, english) {
-        val configuration = Configuration(context.resources.configuration)
+    val currentConfig = LocalConfiguration.current
+    val resources = remember(context, currentConfig, english) {
+        val configuration = Configuration(currentConfig)
         configuration.setLocale(Locale.forLanguageTag(if (english) "en" else "id"))
         context.createConfigurationContext(configuration).resources
     }

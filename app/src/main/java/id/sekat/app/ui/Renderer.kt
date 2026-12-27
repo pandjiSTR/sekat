@@ -33,7 +33,7 @@ import id.sekat.app.browser.Tab
 import kotlinx.coroutines.delay
 import android.webkit.WebView
 
-private class PageHost(context: Context, private val interactive: Boolean) : FrameLayout(context) {
+private class PageHost @JvmOverloads constructor(context: Context, private val interactive: Boolean = false) : FrameLayout(context) {
     init {
         isSaveFromParentEnabled = false
         if (!interactive) {

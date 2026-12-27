@@ -68,8 +68,8 @@ class WebViewJourneyTest {
 
     @Before fun launch() {
         model = main { ViewModelProvider(ui.activity)[BrowserModel::class.java] }
-        check(model.supported) { "MULTI_PROFILE unavailable" }
         await { !model.busy && model.ready && model.profiles.value.size >= 2 }
+        check(model.supported) { "MULTI_PROFILE unavailable" }
         check(profile(0).id != profile(1).id)
         check(main { model.openTabs.isEmpty() })
     }

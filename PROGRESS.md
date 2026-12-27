@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 28 Desember 2026
-- **Tahap saat ini** — Fase 1. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52145071467) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52145071436) lulus pada 3c1a217. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17989629102) tersedia sampai 4 Januari 2027 pukul 00.29 WIB.
-- **Langkah berikutnya** — Lengkapi bukti manual HP untuk login nyata, popup, pemulihan dan perilaku perangkat. Verifikasi matriks sebelum beralih ke Fase 2.
+- **Tahap saat ini** — Fase 3, kandidat beta internal. Monitor, proteksi dan pengukuran sudah diimplementasikan. [Run emulator 5797948](https://github.com/pandjiSTR/sekat/actions/runs/52148586809) lulus. Build Android memerlukan koreksi lint.
+- **Langkah berikutnya** — Periksa kedua workflow setelah cleanup. Lengkapi uji HP sesuai [BETA.md](BETA.md).
 
 ## Cara memperbarui
 
@@ -70,9 +70,10 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ### Fase 2 · Pemantauan
 
-- [ ] 2A — Kartu expanded, Focus, Stack, Grid, perubahan fokus, pause dan hitungan seluruh anggota.
+- [x] 2A — Kartu expanded, Focus, Stack, Grid, perubahan fokus, pause dan hitungan seluruh anggota.
 - [ ] 2B — Tes deterministik kapasitas, pin, timeout, batas cache, callback terlambat, lock dan penghapusan.
-- [ ] 2C — Bandingkan RAM total dan konsumsi baterai dengan 1, 3 dan 5 halaman hidup.
+- [x] 2C — Bandingkan PSS dan estimasi mAh UID pada AVD dengan 1, 3 dan 5 halaman hidup di 5797948.
+- [ ] 2C — Ulangi konsumsi baterai pada HP fisik.
 
 ### Fase 3 · Beta publik
 
@@ -87,6 +88,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `5797948bae3929854b3b31f4f275d5df9d0078f4` / sama | [Emulator 52148586809](https://github.com/pandjiSTR/sekat/actions/runs/52148586809) · [Android 52148586841](https://github.com/pandjiSTR/sekat/actions/runs/52148586841) | 12 tahap perangkat dan benchmark lulus. Build Android gagal pada LocalContextConfigurationRead. Startup median 2269,5 ms, p95 2956 ms. Perpindahan hangat 195/264 ms. 23 dari 27 frame melampaui deadline. Koreksi LocalConfiguration dan tumpangtindihkan pemeriksaan fitur dengan pembacaan Room. |
 | 28 Des 2026 · Emulator | `1c2705bac12ee1be3813b7303ae5f760c27d615f` / sama | [Emulator 52147744701](https://github.com/pandjiSTR/sekat/actions/runs/52147744701) · [Android 52147744675](https://github.com/pandjiSTR/sekat/actions/runs/52147744675) | Compilation APK berhasil. Lint gagal pada indentasi BrandHeader. Uji Monitor timeout saat membandingkan piksel tengah dan pengukuran gagal memastikan kesegaran frame setelah 20 detik. Periksa warna margin dan biarkan jam Compose bergerak selama sampel. |
 | 28 Des 2026 · Emulator | `88524af17451a6cc534206d5a9a2db99f6f635e2` / sama | [Emulator 52147351929](https://github.com/pandjiSTR/sekat/actions/runs/52147351929) · [Android 52147351904](https://github.com/pandjiSTR/sekat/actions/runs/52147351904) | Kedua workflow gagal pada pemrosesan Room. Daftarkan MonitorEntry dan naikkan versi basis data ke 3. Pengujian perangkat belum berjalan. |
 | 28 Des 2026 · Emulator | `3c1a217d980e1a9739b53f5b60f331cd8644ef3a` / sama | [Emulator 52145071436](https://github.com/pandjiSTR/sekat/actions/runs/52145071436) · [Android 52145071467](https://github.com/pandjiSTR/sekat/actions/runs/52145071467) | Lulus. Main, checkout dan ketiga artifact cocok. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17989629102) 32.097.235 byte. [Tes dan lint](https://github.com/pandjiSTR/sekat/actions/runs/52145071467/artifacts/17990012747) serta [sepuluh tahap emulator](https://github.com/pandjiSTR/sekat/actions/runs/52145071436/artifacts/17990901120) lulus pada API 36 WebView 133.0.6943.137. HP belum diuji. |

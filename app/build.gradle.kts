@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "id.sekat.app"
+    bundle { language { enableSplit = false } }
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
