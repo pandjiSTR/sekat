@@ -328,7 +328,7 @@ class WebViewJourneyTest {
             db.execSQL("CREATE UNIQUE INDEX index_Profile_slot ON Profile (slot)")
             for (item in listOf(active, blocked)) {
                 db.execSQL("INSERT INTO Profile VALUES (?,?,?,?,?)",
-                    arrayOf(item.id, item.slot, item.name, item.avatarKey, if (item.pending) 1 else 0))
+                    arrayOf<Any>(item.id, checkNotNull(item.slot), item.name, item.avatarKey, if (item.pending) 1 else 0))
             }
             db.version = 1
         }
