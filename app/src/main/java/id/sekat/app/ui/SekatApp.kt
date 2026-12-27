@@ -16,6 +16,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -124,7 +125,7 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
                     },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ProfileAvatar(profile.avatarKey)
+                    ProfileAvatar(profile.avatarKey, Modifier.testTag("avatar-${profile.slot}"))
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(profile.name, style = MaterialTheme.typography.titleMedium)

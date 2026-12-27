@@ -11,17 +11,30 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.request.allowHardware
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
 /** Three ordered am instrument invocations, each in a fresh process on one disposable AVD. */
 class WebViewJourneyTest {
+    companion object {
+        @BeforeClass @JvmStatic fun prepareScreenshots() {
+            // The secure window remains protected. Only this test process needs Canvas-readable images.
+            SingletonImageLoader.setSafe { context ->
+                ImageLoader.Builder(context).allowHardware(false).build()
+            }
+        }
+    }
+
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private lateinit var model: BrowserModel
     private val origin = "https://sekat.test"
@@ -131,7 +144,26 @@ class WebViewJourneyTest {
         val b = profile(1)
         ui.onNodeWithText(a.name).assertIsDisplayed()
         ui.onNodeWithText(b.name).assertIsDisplayed()
-        save("dashboard", main { ui.activity.window.decorView.drawToBitmap() })
+        val avatars = (0..1).map { slot ->
+            ui.onNodeWithTag("avatar-$slot", useUnmergedTree = true).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInWindow
+        }
+        var dashboard: Bitmap? = null
+        ui.waitUntil(timeoutMillis = 15_000) {
+            val screen = main { ui.activity.window.decorView.drawToBitmap() }
+            val loaded = avatars.all { bounds ->
+                val colors = mutableSetOf<Int>()
+                for (x in bounds.left.toInt() until bounds.right.toInt() step 4) {
+                    for (y in bounds.top.toInt() until bounds.bottom.toInt() step 4) {
+                        colors.add(screen.getPixel(x, y))
+                    }
+                }
+                colors.size > 32
+            }
+            if (loaded) dashboard = screen else screen.recycle()
+            loaded
+        }
+        save("dashboard", checkNotNull(dashboard))
         val first = load(a)
         storage(first, null)
         storage(first, "A", write = true)

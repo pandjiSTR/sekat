@@ -79,6 +79,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 27 Des 2026 · Emulator | `1d62c1f9b861bf9bb196229a1d1189dc2363e322` / sama | [Emulator 52100085086](https://github.com/pandjiSTR/sekat/actions/runs/52100085086) · [Android 52100085034](https://github.com/pandjiSTR/sekat/actions/runs/52100085034) | Android dan tiga tahap emulator lulus. Peninjauan gambar dashboard memperlihatkan dua area avatar masih kosong saat direkam. Tambahkan pemeriksaan piksel dan dekode Coil yang kompatibel dengan Canvas di proses tes. |
 | 27 Des 2026 · Emulator | `4e2d95bc495a065509891951acb4dfdefd5c0f58` / sama | [Emulator 52099465483](https://github.com/pandjiSTR/sekat/actions/runs/52099465483) · [Android 52099465447](https://github.com/pandjiSTR/sekat/actions/runs/52099465447) | Android lulus. API 36 dan WebView 133.0.6943.137 terpasang. Tahap pertama timeout saat menunggu dokumen dari loadDataWithBaseURL. Ubah fixture ke respons lokal untuk navigasi HTTPS. |
 | 27 Des 2026 · Emulator | `3f82498ac9099791177fa61808fab1a1b7ba631b` / sama | [Emulator 52099104786](https://github.com/pandjiSTR/sekat/actions/runs/52099104786) · [Android 52099104764](https://github.com/pandjiSTR/sekat/actions/runs/52099104764) | Android lulus. APK instrumentasi terbentuk, emulator gagal menemukan sekat.ini. Tes perangkat belum berjalan. Samakan lokasi AVD pada runner. |
 | 27 Des 2026 · WebView | `8f61ccd0b0782f61ead5cdf191f19a8c18aecacb` / sama | [52097437254](https://github.com/pandjiSTR/sekat/actions/runs/52097437254), push main, job debug 2 menit 32 detik | Lulus. SHA main, checkout dan kedua artifact cocok. Pemeriksaan 20 tes JVM, lint, assembleDebug dan isi APK lulus. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52097437254/artifacts/17970963502) 30.155.645 byte, turun 94,83% dari GeckoView. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52097437254/artifacts/17971079317). HP belum diuji. |
@@ -97,7 +98,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 ## Riwayat sesi
 
-**27 Desember 2026 · Instrumentasi** — Siapkan workflow emulator API 36 dan tiga tahap pengujian WebView. Lihat [D12](DECISIONS.md) dan [skenario](PHASE0.md). Pemeriksaan teks saja sebelum push. Verifikasi CI dan HP terpisah.
+**27 Desember 2026 · Instrumentasi** — Siapkan workflow emulator API 36 dan tiga tahap pengujian WebView. Lihat [D12](DECISIONS.md) dan [skenario](PHASE0.md). Run 52100085086 lulus setelah menyamakan lokasi AVD dan memakai respons lokal saat navigasi. Periksa kembali gambar avatar pada run berikutnya. Verifikasi CI dan HP terpisah.
 
 **27 Desember 2026 · WebView** — Atas permintaan pengguna, ganti GeckoView dengan WebView sistem. Context7 dan referensi AndroidX digunakan untuk memeriksa API. Pemetaan UUID dipasang sebelum konfigurasi, tanpa fallback bersama. Tambah empat tes logika dan pemeriksaan isi APK di runner. GitHub CLI memverifikasi keberhasilan run WebView pertama pada 8f61ccd. Runner memberi pemberitahuan versi Gradle 9.6.0 tertinggal. Pengujian HP belum dilakukan. Periksa juga batasan login ulang, popup dan migrasi pada D11. Tidak ada build lokal.
 
