@@ -402,10 +402,25 @@ class WebViewJourneyTest {
         await { model.monitorIds.size == 2 && model.previews.size == 2 }
         fun refreshed(tab: Tab, rgb: Int): Boolean {
             val frame = model.snapshot(tab) ?: return false
-            return frame.ticket == model.preview(tab)?.ticket &&
-                frame.pixels.getPixel(frame.pixels.width / 2, frame.pixels.height / 2) == rgb
+            val image = frame.pixels
+            // A narrow thumbnail wraps the label across its centre. Sample the document margins.
+            return frame.ticket == model.preview(tab)?.ticket && listOf(1, 2, 3, 4).all {
+                image.getPixel(image.width / 20, image.height * it / 5) == rgb
+            }
         }
-        await { refreshed(ta, 0xff146d58.toInt()) && refreshed(tb, 0xff4852ad.toInt()) }
+        try {
+            await { refreshed(ta, 0xff146d58.toInt()) && refreshed(tb, 0xff4852ad.toInt()) }
+        } catch (_: ComposeTimeoutException) {
+            error(main {
+                "Monitor mismatch " + listOf(ta, tb).map { tab ->
+                    val frame = model.snapshot(tab)
+                    val preview = model.preview(tab)
+                    "attached=${preview?.page?.session?.isAttachedToWindow} rendered=${frame != null} " +
+                        "valid=${frame?.ticket == preview?.ticket} green=${refreshed(tab, 0xff146d58.toInt())} " +
+                        "blue=${refreshed(tab, 0xff4852ad.toInt())}"
+                }
+            })
+        }
         ui.waitForIdle()
         save("monitor", main { ui.activity.window.decorView.drawToBitmap() })
         ui.onNodeWithTag("preview-${b.id}").performClick()
@@ -538,14 +553,18 @@ class WebViewJourneyTest {
         val initial = main { model.previews.keys.associateWith { model.snapshot(it)!!.capturedAt } }
         shellOutput("dumpsys batterystats --reset")
         val start = SystemClock.elapsedRealtime()
-        SystemClock.sleep(20000)
+        // Keep the Compose frame clock advancing during the wall-time sample.
+        ui.waitUntil(timeoutMillis = 35_000) { SystemClock.elapsedRealtime() - start >= 20_000 }
         val elapsed = SystemClock.elapsedRealtime() - start
         main {
-            check(initial.all { (tab, time) ->
+            initial.forEach { (tab, time) ->
                 val frame = model.snapshot(tab)
-                frame != null && frame.capturedAt > time && frame.liveFor(model.preview(tab)?.ticket,
-                    SystemClock.elapsedRealtime()) > 0
-            })
+                check(frame != null && frame.capturedAt > time && frame.liveFor(model.preview(tab)?.ticket,
+                    SystemClock.elapsedRealtime()) > 0) {
+                    "Stale preview n=$count active=${model.previews.size} updated=${frame != null && frame.capturedAt > time} " +
+                        "age=${frame?.let { SystemClock.elapsedRealtime() - it.capturedAt }}"
+                }
+            }
         }
         val uid = android.os.Process.myUid().toString()
         val estimate = shellOutput("dumpsys batterystats --checkin").lineSequence()

@@ -416,25 +416,25 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
 @Composable
 private fun BrandHeader(model: BrowserModel, settings: () -> Unit, showGrid: Boolean) {
     val grid by model.grid.collectAsStateWithLifecycle()
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SekatLogo(background = MaterialTheme.colorScheme.background)
-            Spacer(Modifier.width(8.dp))
-            Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-            IconButton(onClick = settings) {
-                Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
-            }
-            if (showGrid) IconButton(onClick = model::toggleGrid) {
-                val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
-                val ink = MaterialTheme.colorScheme.onBackground
-                Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
-                    val step = size.width / 2
-                    for (r in 0..1) for (c in 0..1) {
-                        val w = if (grid) (if (c == 0) .22f else .66f) else .43f
-                        val x = if (grid && c == 1) .34f else c * .57f
-                        drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
-                            Size(size.width * w, step * .74f), CornerRadius(3f))
-                    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SekatLogo(background = MaterialTheme.colorScheme.background)
+        Spacer(Modifier.width(8.dp))
+        Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+        IconButton(onClick = settings) {
+            Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
+        }
+        if (showGrid) IconButton(onClick = model::toggleGrid) {
+            val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
+            val ink = MaterialTheme.colorScheme.onBackground
+            Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
+                val step = size.width / 2
+                for (r in 0..1) for (c in 0..1) {
+                    val w = if (grid) (if (c == 0) .22f else .66f) else .43f
+                    val x = if (grid && c == 1) .34f else c * .57f
+                    drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
+                        Size(size.width * w, step * .74f), CornerRadius(3f))
                 }
             }
         }
+    }
 }

@@ -38,6 +38,7 @@ for attempt in {1..180}; do
 done
 test "$booted" = 1
 adb shell wm dismiss-keyguard
+adb shell settings put system screen_off_timeout 1800000
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$scale" 0
 done
@@ -82,7 +83,7 @@ if [[ "$VARIANT" == benchmark ]]; then
   grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
   for size in 1 3 5; do
     exercise monitorLoad -e pages "$size"
-    grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
+    grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" | tee -a "$RUNNER_TEMP/timings"
   done
   adb shell dumpsys battery reset
   python3 .github/scripts/metrics.py "$RUNNER_TEMP/timings" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
