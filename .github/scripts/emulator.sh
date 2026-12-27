@@ -72,14 +72,28 @@ exercise serviceWorkers || failed=1
 permission=android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant "$package" "$permission"
 adb shell cmd location set-location-enabled true
-# Supply emulator GPS fixes only. Never print or collect coordinates from WebView.
-while adb emu geo fix 0.1 0.1 >/dev/null; do sleep 2; done &
+# The AVD has no network. Coarse location needs a source beyond the GPS receiver.
+adb shell appops set 2000 android:mock_location allow
+for provider in network fused; do
+  adb shell cmd location providers add-test-provider "$provider"
+  adb shell cmd location providers set-test-provider-enabled "$provider" true
+done
+while true; do
+  for provider in network fused; do
+    adb shell cmd location providers set-test-provider-location "$provider" --location 0.1,0.1
+  done
+  sleep 1
+done &
 gps=$!
 trap 'kill "$gps" "$emulator_pid" 2>/dev/null || true' EXIT
 exercise locationIsolation || failed=1
 exercise locationReversed || failed=1
 kill "$gps"
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+for provider in network fused; do
+  adb shell cmd location providers remove-test-provider "$provider"
+done
+adb shell appops set 2000 android:mock_location default
 adb shell pm revoke "$package" "$permission"
 adb shell pm set-permission-flags "$package" "$permission" user-fixed
 exercise locationRevoked || failed=1
