@@ -30,21 +30,30 @@ abstract class Profiles {
     abstract suspend fun update(profile: Profile)
 
     @Transaction
-    open suspend fun initialize(): List<Profile> {
+    open suspend fun initialize(previous: List<Profile>): List<Profile> {
         if (all().isEmpty()) {
-            insert(Profile(UUID.randomUUID().toString(), 0, "Profil A", "glasses"))
-            insert(Profile(UUID.randomUUID().toString(), 1, "Profil B", "astronaut"))
+            for (slot in 0..1) insert(initialProfile(slot, previous))
         }
         return all()
     }
 
-    // Keep the old UUID in the cleanup journal, even after its visible slot is reused.
+    @Delete
+    protected abstract suspend fun remove(profile: Profile)
+
     @Transaction
     open suspend fun replace(old: Profile) {
         val fresh = old.replacement()
-        update(old.copy(slot = null, name = "", avatarKey = ""))
+        remove(old)
         insert(fresh)
     }
+}
+
+fun initialProfile(slot: Int, previous: List<Profile>): Profile {
+    require(slot in 0..1)
+    return previous.singleOrNull { it.slot == slot && !it.pending }
+        ?: Profile(UUID.randomUUID().toString(), slot,
+            if (slot == 0) "Profil A" else "Profil B",
+            if (slot == 0) "glasses" else "astronaut")
 }
 
 @Database(entities = [Profile::class], version = 1, exportSchema = false)

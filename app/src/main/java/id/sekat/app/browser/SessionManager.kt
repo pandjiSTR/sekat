@@ -15,6 +15,20 @@ data class Tab(val profileId: String, val id: String = "main") {
 
 data class Ticket(val tab: Tab, val generation: Long)
 
+/** No store calls when the provider cannot isolate profiles. A retry may find an
+ * already absent UUID if the process stopped between WebView and Room writes. */
+fun clearWebProfile(
+    tab: Tab,
+    supported: Boolean,
+    exists: (String) -> Boolean,
+    delete: (String) -> Boolean,
+): Boolean {
+    if (!supported || !tab.main) return false
+    val name = tab.contextId
+    if (!exists(name)) return true
+    return delete(name) && !exists(name)
+}
+
 fun origin(address: String?): String? {
     if (address.isNullOrBlank()) return null
     val uri = runCatching { URI(address) }.getOrNull() ?: return null

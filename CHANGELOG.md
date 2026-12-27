@@ -4,6 +4,12 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 27 Desember 2026 · Android System WebView
+
+- Ganti runtime GeckoView dengan WebView sistem dan AndroidX WebKit 1.18.0. Wajibkan dukungan profil terpisah. Impor identitas aktif saat pembaruan di tempat dan minta login ulang.
+- Gunakan WebView yang sama untuk preview dan layar penuh. Sesuaikan tab, pemilih berkas, unduhan, izin lokasi perkiraan dan penghapusan per profil.
+- Tambah empat tes JVM dan pemeriksaan ukuran serta isi APK di GitHub Actions.
+
 ### 17 Desember 2026 · Perbaikan build pertama
 
 - Perbaiki deteksi SDK pada runner. Sesuaikan versi minor ke 37.2, AGP 9.4.0, Gradle 9.6.0, Kotlin dan Compose Compiler 2.5.0 serta KSP 2.3.16 setelah CI memperlihatkan persyaratan minor GeckoView.

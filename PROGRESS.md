@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
-- **Pembaruan terakhir** — 17 Desember 2026
-- **Tahap saat ini** — Fase 0. Metadata GeckoView memerlukan SDK minor 37.2. Toolchain diperbarui sesuai D10.
-- **Langkah berikutnya** — Cocokkan SHA perbaikan di `main` dengan run [Sekat Android](https://github.com/pandjiSTR/sekat/actions/workflows/android.yml). Periksa hasil tes, lint dan APK sesuai [petunjuk pengujian](PHASE0.md).
+- **Pembaruan terakhir** — 27 Desember 2026
+- **Tahap saat ini** — Fase 0. Migrasi ke Android System WebView siap diuji di GitHub Actions.
+- **Langkah berikutnya** — Cocokkan run dengan SHA, ukur APK lalu uji pada HP sesuai [matriks fase 0](PHASE0.md).
 
 ## Cara memperbarui
 
@@ -14,9 +14,9 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 |---|---|---|
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
-| Android | GeckoView 162 dipertahankan. SDK dan plugin Android diperbarui sesuai D10. | Validasi pada runner GitHub. |
-| CI dan HP | Run pertama gagal sebelum APK tersedia. HP belum diuji. | Periksa run untuk commit perbaikan. |
-| Engine | GeckoView 162 dipatok untuk eksperimen. Pembersihan lama belum memiliki sinyal selesai. WebView belum diintegrasikan. | Uji D03–D04 dan D07 sesuai matriks. Verifikasi cakupan pembaruan keamanan sebelum memakai data nyata. |
+| Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
+| CI dan HP | Hasil 60a167b hanya berlaku untuk GeckoView. | Periksa run baru, lalu uji dua akun di origin yang sama. |
+| Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
 
@@ -33,6 +33,9 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ### Fase 0 · Eksperimen
 
+- [x] Migrasi kode ke WebView, pemeriksaan fitur dan 20 metode tes JVM. Pemeriksaan teks.
+- [ ] Verifikasi CI WebView, SHA, ukuran APK dan laporan.
+
 - [x] 0A — Lengkapi berkas proyek, patok versi, pertahankan ikon, logo dan dua avatar. Siapkan unit test dan matriks [PHASE0.md](PHASE0.md).
 - [x] 0B — Tulis penyimpanan profil, pemetaan konteks, editor identitas, browser HTTPS dan pemilih profil.
 - [x] 0C — Tulis pengelola sesi, preview hasil render, fullscreen tanpa perintah reload, batas cache dan penolakan callback kedaluwarsa.
@@ -40,7 +43,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 - [x] 0E — Hubungkan Muse.ai, popup, navigasi, izin lokasi dan pemilih berkas ke GeckoView.
 - [x] 0A — Siapkan Git lokal dan pemeriksaan SHA, laporan JUnit dan satu APK dalam workflow. Pemeriksaan teks saja.
 - [x] 0B–0E — Perbarui kode retensi tab pembuka, validitas frame, transfer berkas, pilihan HTML, editor profil pengganti dan matriks uji. Tersedia 16 metode tes JVM.
-- [ ] 0A — Catat run GitHub Actions yang sesuai, hasil unit test, lint, APK universal dan hasil membuka APK di HP.
+- [x] 0A — Cocokkan SHA main, checkout, run dan artifact. Tes JVM, lint dan satu APK debug universal lulus di CI.
+- [ ] 0A — Instal dan buka APK di HP, periksa layar awal, logo dan kedua avatar.
 - [ ] 0B — Verifikasi pemetaan UUID dan isolasi semua kategori penyimpanan, service worker serta izin pada origin HTTPS yang sama.
 - [ ] 0B — Uji dua akun email, sepuluh pergantian, ganti nama dan restart aplikasi.
 - [ ] 0C — Uji preview hanya-baca, gulir, fullscreen, pelepasan sesi, Snapshot dan penolakan frame silang.
@@ -75,6 +79,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 17 Des 2026 · SDK 37.2 | `60a167b3224ee4754d716484bdbca1bbcfd4028c` / sama | [49975373845](https://github.com/pandjiSTR/sekat/actions/runs/49975373845), push main, job debug 4 menit 25 detik | Lulus. Checkout, SHA main dan metadata kedua artifact cocok. 16 tes JVM, lintDebug dan assembleDebug lulus. [APK](https://github.com/pandjiSTR/sekat/actions/runs/49975373845/artifacts/17080591417) dan [laporan](https://github.com/pandjiSTR/sekat/actions/runs/49975373845/artifacts/17080970829) tersedia. HP belum diuji. |
 | 17 Des 2026 · SDK 37.0 | `46fe61690ebe2ee3bd8285d4f511a7e9e12dee2c` / sama | [49974584162](https://github.com/pandjiSTR/sekat/actions/runs/49974584162), push main | Persiapan SDK lulus. Satu kegagalan metadata AAR tersisa. GeckoView mensyaratkan SDK minor 37.2. Tidak ada artifact. |
 | 17 Des 2026 · Persiapan SDK | `a3476b478634c14f9585ece534ee06ee17576cc5` / sama | [49974394198](https://github.com/pandjiSTR/sekat/actions/runs/49974394198), push main | Gagal sebelum Gradle. Runner menggunakan direktori android-37.0 dan sdkmanager tidak ditemukan di PATH. Tidak ada artifact. Workflow diperbaiki untuk mengenali kedua nama direktori dan menggunakan jalur lengkap. |
 | 17 Des 2026 · CI pertama | `fa4ce6bb8f3dbfa5452282334d82d2e0bf9c9d4e` / sama | [49973488485](https://github.com/pandjiSTR/sekat/actions/runs/49973488485), push main | Gagal di `:app:checkDebugAarMetadata`. Tujuh ketidakcocokan SDK dan AGP. Tes, lint dan APK belum terbukti. Tidak ada artifact. |
@@ -89,8 +94,11 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 ## Riwayat sesi
 
+**27 Desember 2026 · WebView** — Atas permintaan pengguna, ganti GeckoView dengan WebView sistem. Context7 dan referensi AndroidX digunakan untuk memeriksa API. Pemetaan UUID dipasang sebelum konfigurasi, tanpa fallback bersama. Tambah empat tes logika dan pemeriksaan isi APK di runner. CI WebView dan pengujian HP belum dibuktikan. Periksa juga batasan login ulang, popup dan migrasi pada D11. Tidak ada build lokal.
+
 | Tanggal | Tahap dan hasil | Bukti atau kendala | Berikutnya |
 |---|---|---|---|
+| 17 Des 2026 | Build pertama lulus setelah penyesuaian toolchain dan jalur SDK. Push ke main menggunakan Git. Pemantauan melalui GitHub CLI karena sekat_github tidak tersedia. | [Run hijau](https://github.com/pandjiSTR/sekat/actions/runs/49975373845) sesudah tiga run gagal, dirinci per SHA. Visibilitas tetap publik. Tidak ada build lokal. | [Pengujian HP](PHASE0.md), termasuk isolasi, login, retensi dan penghapusan. |
 | 17 Des 2026 | Push pertama dan perbaikan toolchain diotorisasi | [D09](DECISIONS.md) mempertahankan GeckoView 162. SDK 36 dan AGP 8.11.1 tidak memenuhi metadata AAR. | Verifikasi perbaikan pada SHA baru. |
 | 17 Des 2026 | Persiapan push pertama ke main | Tinjau source, Gradle, dependensi, manifest, resource, workflow dan pola kredensial. Tambahkan pengecualian kunci, konfigurasi sensitif dan basis data ke .gitignore. Tidak ada build lokal. | Pantau Actions untuk SHA yang dikirim. |
 | 17 Des 2026 | Fase 0 · Peninjauan prototipe awal dan persiapan CI pertama | Git lokal dan origin siap. Metadata kosong buatan sandbox disimpan di dalam `.git` saat repositori kosong dibuat ulang dengan akun Windows. Tidak ada perubahan kepercayaan global. API pembersihan konteks tetap tanpa sinyal selesai. | Commit pertama dan push setelah otorisasi. Cocokkan SHA sebelum mencatat hasil CI atau HP. |

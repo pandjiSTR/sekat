@@ -23,14 +23,9 @@ import id.sekat.app.BrowserModel
 import id.sekat.app.Display
 import id.sekat.app.browser.Tab
 import kotlinx.coroutines.delay
-import org.mozilla.geckoview.GeckoView
+import android.webkit.WebView
 
 private class PageHost(context: Context, private val interactive: Boolean) : FrameLayout(context) {
-    val browser = GeckoView(context).apply {
-        setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
-        isSaveEnabled = false
-    }
-
     init {
         isSaveFromParentEnabled = false
         if (!interactive) {
@@ -38,7 +33,6 @@ private class PageHost(context: Context, private val interactive: Boolean) : Fra
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
-        addView(browser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     override fun dispatchTouchEvent(event: MotionEvent) = interactive && super.dispatchTouchEvent(event)
@@ -49,19 +43,19 @@ private class PageHost(context: Context, private val interactive: Boolean) : Fra
 @Composable
 fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifier) {
     key(display.ticket) {
-        var target by remember { mutableStateOf<GeckoView?>(null) }
+        var target by remember { mutableStateOf<WebView?>(null) }
         AndroidView(
             modifier = modifier,
             factory = { context ->
                 PageHost(context, display.fullscreen).also {
-                    display.page.attach(it.browser)
-                    target = it.browser
+                    display.page.attach(it, display.fullscreen)
+                    target = display.page.session
                 }
             },
             onReset = null,
             onRelease = { host ->
                 target = null
-                display.page.detach(host.browser)
+                display.page.detach(host)
             },
         )
         val owner = LocalLifecycleOwner.current

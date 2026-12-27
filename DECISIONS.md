@@ -95,6 +95,14 @@ Pertahankan engine, JDK 17, minSdk 29 dan targetSdk 36. Gunakan [AGP 9.2.1, Grad
 
 **17 Desember 2026 · 0A** — [Run 49974584162](https://github.com/pandjiSTR/sekat/actions/runs/49974584162) dengan AGP 9.2.1 memperlihatkan syarat minor GeckoView 162 yang tidak terlihat pada AGP 8.11.1. Gunakan [SDK 37.2](https://developer.android.com/blog/posts/android-17-qpr-2-is-live-in-aosp), [AGP minimal 9.4.0](https://developer.android.com/build/releases/about-agp), [Gradle 9.6.0](https://developer.android.com/build/releases/agp-9-4-0-release-notes), [Kotlin dan Compose Compiler 2.5.0](https://kotlinlang.org/docs/gradle-configure-project.html) dan [KSP 2.3.16](https://github.com/google/ksp/releases/tag/2.3.16) untuk perbaikan dependensi task Kotlin bawaan. JDK, Build Tools, minSdk, targetSdk dan GeckoView tetap.
 
+## D11 · Android System WebView untuk fase 0
+
+27 Desember 2026. Pengguna memilih WebView sistem untuk mengurangi ukuran APK. Gunakan [AndroidX WebKit 1.18.0](https://developer.android.com/jetpack/androidx/releases/webkit) dan pertahankan toolchain D10. Distribusikan satu APK tanpa runtime GeckoView. Perangkat tanpa MULTI_PROFILE tidak dapat membuka profil. Setiap tab memakai [setProfile](https://developer.android.com/reference/androidx/webkit/WebViewCompat) dengan UUID yang diverifikasi sebelum pengaturan dan navigasi.
+
+Basis data baru hanya mengimpor UUID, nama, slot dan avatar profil aktif pada pembaruan di tempat. Data situs dan jurnal GeckoView tetap terpisah. Pengguna login ulang. Blokir profil sebelum menutup tab dan menghapus lewat [ProfileStore](https://developer.android.com/reference/androidx/webkit/ProfileStore). Izinkan pengganti ber-UUID baru setelah nama lama tidak terdaftar. Coba ulang saat startup jika terkunci. Penghapusan disk asinkron perlu diuji terpisah.
+
+[WebChromeClient](https://developer.android.com/reference/android/webkit/WebChromeClient) tidak menjamin identitas frame peminta popup. Tolak popup dan tawarkan tab independen setelah konfirmasi hanya untuk ketukan tautan HTTPS teridentifikasi. Alur yang membutuhkan window.opener mungkin gagal. Uji login resmi yang tersedia pada HP.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

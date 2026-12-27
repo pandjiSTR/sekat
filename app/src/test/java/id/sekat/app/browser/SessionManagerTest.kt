@@ -1,6 +1,7 @@
 package id.sekat.app.browser
 
 import id.sekat.app.data.Profile
+import id.sekat.app.data.initialProfile
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,6 +21,39 @@ class SessionManagerTest {
         assertNotEquals(a.contextId, b.contextId)
         assertThrows(IllegalArgumentException::class.java) { Tab("default") }
         assertThrows(IllegalArgumentException::class.java) { Tab("") }
+    }
+
+    @Test fun webViewMigrationKeepsActiveIdentitiesAndNeverRevivesPendingOnes() {
+        val previous = listOf(
+            Profile(a.profileId, 0, "A", "wizard"),
+            Profile(b.profileId, 1, "B", "chef", pending = true),
+        )
+        assertEquals(previous.first(), initialProfile(0, previous))
+        val replacement = initialProfile(1, previous)
+        assertFalse(replacement.pending)
+        assertNotEquals(b.profileId, replacement.id)
+        assertNotEquals(a.profileId, replacement.id)
+    }
+
+    @Test fun noProfileAccessWhenUnsupportedOrRequestedForChild() {
+        val query: (String) -> Boolean = { error("store must not be used") }
+        assertFalse(clearWebProfile(a, false, query, query))
+        assertFalse(clearWebProfile(Tab(a.profileId, "popup"), true, query, query))
+    }
+
+    @Test fun deletionOnlyRemovesTargetAndRetryIsIdempotent() {
+        val names = mutableSetOf(a.contextId, b.contextId, "Default")
+        assertTrue(clearWebProfile(a, true, names::contains, names::remove))
+        assertTrue(clearWebProfile(a, true, names::contains) { error("already deleted") })
+        assertEquals(setOf(b.contextId, "Default"), names)
+    }
+
+    @Test fun deletionRequiresStoreToDropTheName() {
+        assertFalse(clearWebProfile(a, true, { true }, { false }))
+        assertFalse(clearWebProfile(a, true, { true }, { true }))
+        assertThrows(IllegalStateException::class.java) {
+            clearWebProfile(a, true, { true }, { error("live view") })
+        }
     }
 
     @Test fun previewFullscreenAndBackReuseSameSessionButNotTickets() {

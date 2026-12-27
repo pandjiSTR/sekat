@@ -1,41 +1,38 @@
 package id.sekat.app.browser
 
-import android.app.Application
+import android.content.MutableContextWrapper
+import android.webkit.WebView
 import androidx.annotation.MainThread
-import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoRuntimeSettings
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
-/** Runtime is lazy and process-wide. Each GeckoPage owns exactly one session and its display binding. */
-class BrowserEngine(private val app: Application) {
-    private companion object {
-        var instance: GeckoRuntime? = null
-    }
-
-    @MainThread
-    private fun runtime() = instance ?: GeckoRuntime.create(
-        app,
-        GeckoRuntimeSettings.Builder()
-            .allowInsecureConnections(GeckoRuntimeSettings.HTTPS_ONLY)
-            .remoteDebuggingEnabled(false)
-            .consoleOutput(false)
-            .debugLogging(false)
-            .build(),
-    ).also { instance = it }
+/** Android supplies the renderer. Every browser view, including secondary tabs, starts here. */
+class BrowserEngine {
+    val supported = runCatching {
+        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+    }.getOrDefault(false)
 
     @MainThread
-    fun open(page: GeckoPage) {
-        require(page.tab.main && page.opener == null)
+    fun create(tab: Tab, context: MutableContextWrapper): WebView {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            error("WebView profiles unavailable")
+        }
+        val view = WebView(context)
         try {
-            page.session.open(runtime())
-            page.session.loadUri(HOME)
+            WebViewCompat.setProfile(view, tab.contextId)
+            check(WebViewCompat.getProfile(view).name == tab.contextId)
+            return view
         } catch (failure: Exception) {
-            page.close()
+            view.destroy()
             throw failure
         }
     }
 
     @MainThread
-    fun requestClear(tab: Tab) {
-        runtime().storageController.clearDataForSessionContext(tab.contextId)
+    fun clear(tab: Tab): Boolean {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return false
+        val store = ProfileStore.getInstance()
+        return clearWebProfile(tab, supported, { it in store.allProfileNames }, store::deleteProfile)
     }
 }

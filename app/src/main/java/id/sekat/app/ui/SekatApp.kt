@@ -92,14 +92,11 @@ fun SekatApp(model: BrowserModel) {
                         if (!model.busy && rows.isEmpty()) {
                             Button(onClick = model::start) { Text("Coba muat profil lagi") }
                         }
-                        rows.forEach { row -> key(row.id) { ProfileCard(model, row) } }
-                        if (model.retired > 0) {
-                            Text("Pembersihan ${model.retired} konteks lama belum terkonfirmasi. Akses diblokir.",
-                                style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = model::retryCleanup, enabled = !model.busy) {
-                                Text("Kirim ulang permintaan hapus")
-                            }
+                        if (!model.supported) {
+                            Text("WebView di perangkat ini belum mendukung profil terpisah. Perbarui Android System WebView lalu buka kembali Sekat.",
+                                color = MaterialTheme.colorScheme.error)
                         }
+                        rows.forEach { row -> key(row.id) { ProfileCard(model, row) } }
                     }
                 }
                 if (model.chooseTab) TabDialog(model, rows)
@@ -113,7 +110,7 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
     val tab = remember(profile.id) { Tab(profile.id) }
     val expanded = model.expanded == profile.id
     val pinned = model.pinned(tab)
-    val available = !model.busy && !profile.pending
+    val available = model.supported && !model.busy && !profile.pending
     var menu by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -162,14 +159,15 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
                 }
             }
             if (profile.pending) {
-                val dispatched = profile.id in model.sent
-                Text(if (dispatched) "Permintaan terkirim. Pembersihan belum terkonfirmasi. Profil ini diblokir."
-                    else "Profil diblokir. Permintaan hapus belum berhasil dikirim.")
-                TextButton(onClick = model::retryCleanup, enabled = !model.busy) { Text("Coba hapus lagi") }
-                if (dispatched) {
+                val cleared = profile.id in model.cleared
+                if (cleared) {
+                    Text("Profil telah dihapus dari WebView. Pembersihan disk dapat berlanjut.")
                     OutlinedButton(onClick = { editing = true }, enabled = !model.busy) {
                         Text("Buat profil pengganti")
                     }
+                } else {
+                    Text("Profil diblokir sampai penghapusan WebView berhasil.")
+                    TextButton(onClick = model::retryCleanup, enabled = model.supported && !model.busy) { Text("Coba hapus lagi") }
                 }
             } else if (expanded) {
                 Spacer(Modifier.height(12.dp))
@@ -189,7 +187,7 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
     if (erase) AlertDialog(
         onDismissRequest = { erase = false },
         title = { Text("Hapus data ${profile.name}?") },
-        text = { Text("Semua tab profil ini akan ditutup. Data situs akan diminta untuk dihapus dan profil lama tidak dapat dibuka lagi.") },
+        text = { Text("Semua tab profil ini akan ditutup. Data situs WebView profil ini akan dihapus dan profil lama tidak dapat dibuka lagi.") },
         confirmButton = {
             TextButton(onClick = { erase = false; model.erase(profile) }) { Text("Hapus data") }
         },
@@ -235,6 +233,7 @@ private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean) {
         }
     }
     val text = when {
+        !model.supported -> "Tidak didukung"
         selected?.page?.failed == true -> "Gagal memuat"
         frame != null && selected != null && frame.ticket == selected.ticket &&
             selected.page.painted && fresh -> "Live"

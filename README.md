@@ -11,7 +11,7 @@ Mulai setiap sesi dengan [AGENTS.md](AGENTS.md) dan [PROGRESS.md](PROGRESS.md). 
 
 ## Build melalui GitHub Actions
 
-Source eksperimen GeckoView tersedia. Ikuti [PHASE0.md](PHASE0.md) untuk build pertama dan matriks pengujian dua profil. Periksa [PROGRESS.md](PROGRESS.md) untuk bukti terbaru.
+Sekat memakai Android System WebView. Penyedia WebView harus mendukung `MULTI_PROFILE` agar profil dapat dibuka. Login ulang diperlukan setelah beralih dari GeckoView. Ikuti [PHASE0.md](PHASE0.md) untuk build dan pengujian dua profil. Periksa [PROGRESS.md](PROGRESS.md) untuk bukti terbaru.
 
 Seluruh kompilasi, resolusi dependensi Android, lint dan tes otomatis berjalan hanya pada runner GitHub. Laptop digunakan untuk pemeriksaan teks, penyuntingan dan Git. Uji manual di HP memakai APK dari run yang sesuai.
 

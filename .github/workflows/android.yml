@@ -63,8 +63,8 @@ jobs:
                        for case in cases)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"- SessionManagerTest {passed}/{len(cases)} passed", file=summary)
-          if passed < 16 or passed != len(cases):
-              raise SystemExit("Phase 0 requires all 16 session tests to run successfully.")
+          if passed < 20 or passed != len(cases):
+              raise SystemExit("Phase 0 requires all 20 session tests to run successfully.")
           PY
       - name: Save test and lint reports
         if: always()
@@ -80,6 +80,18 @@ jobs:
           test "${#apks[@]}" -eq 1
           test -s app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk Sekat-debug.apk
+          python3 - <<'PY'
+          import os
+          import zipfile
+          from pathlib import Path
+
+          apk = Path("Sekat-debug.apk")
+          with zipfile.ZipFile(apk) as archive:
+              if any(name.endswith(("/libxul.so", "/libmozglue.so", "omni.ja")) for name in archive.namelist()):
+                  raise SystemExit("Unexpected bundled Gecko binaries in WebView APK")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"- APK {apk.stat().st_size:,} bytes", file=summary)
+          PY
           printf -- '- APK SHA-256 `%s`\n' "$(sha256sum Sekat-debug.apk | cut -d ' ' -f 1)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:

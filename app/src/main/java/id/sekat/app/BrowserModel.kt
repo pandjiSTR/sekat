@@ -2,8 +2,11 @@ package id.sekat.app
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.webkit.WebView
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
@@ -16,16 +19,15 @@ import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
 
-data class Display(val ticket: Ticket, val page: GeckoPage, val fullscreen: Boolean)
+data class Display(val ticket: Ticket, val page: WebPage, val fullscreen: Boolean)
 
 class BrowserModel(private val app: Application) : AndroidViewModel(app), ComponentCallbacks2 {
-    private val database = Room.databaseBuilder(app, ProfileDatabase::class.java, "profiles.db").build()
+    private val database = Room.databaseBuilder(app, ProfileDatabase::class.java, "webview-profiles.db").build()
     private val dao = database.profiles()
-    private val engine = BrowserEngine(app)
-    private val sessions = SessionManager<GeckoPage>(SystemClock::elapsedRealtime, dispose = GeckoPage::close)
+    private val engine = BrowserEngine()
+    val supported get() = engine.supported
+    private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, dispose = WebPage::close)
     private val frames = FrameCache<Bitmap>()
     private var revision by mutableIntStateOf(0)
     private val rows = MutableStateFlow<List<Profile>>(emptyList())
@@ -40,9 +42,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     var openTabs by mutableStateOf<List<Tab>>(emptyList())
         private set
     var chooseTab by mutableStateOf(false)
-    var retired by mutableIntStateOf(0)
-        private set
-    var sent by mutableStateOf(emptySet<String>())
+    var cleared by mutableStateOf(emptySet<String>())
         private set
     private var visible = false
     val requests = SiteRequests(app, viewModelScope, ::interactive, ::report)
@@ -60,7 +60,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     private fun report(text: String) { message = text }
-    private fun interactive(page: GeckoPage): Boolean {
+    private fun interactive(page: WebPage): Boolean {
         val shown = screen ?: return false
         return visible && shown.fullscreen && shown.page === page && sessions.accepts(shown.ticket)
     }
@@ -73,7 +73,6 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                 operation()
                 val records = dao.all()
                 rows.value = records.filter { it.slot != null }
-                retired = records.count { it.slot == null }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -85,13 +84,21 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     fun start() = write {
-        requests.purge()
-        dao.initialize().filter { it.pending }.forEach { clearContext(it) }
+        // Read only active identities on the first in-place upgrade. Gecko's cleanup journal
+        // and site data belong to the old engine and must never be processed by ProfileStore.
+        val previous = if (dao.all().isEmpty() && withContext(Dispatchers.IO) {
+                app.getDatabasePath("profiles.db").exists()
+            }) {
+            val old = Room.databaseBuilder(app, ProfileDatabase::class.java, "profiles.db").build()
+            try { old.profiles().all() } finally { old.close() }
+        } else emptyList()
+        val profiles = dao.initialize(previous)
+        if (supported) profiles.filter { it.pending }.forEach { clearContext(it) }
     }
 
     private fun available(id: String) = rows.value.any { it.id == id && !it.pending }
     fun saveIdentity(profile: Profile, name: String, avatarKey: String): Boolean {
-        if (busy || profile !in rows.value || (profile.pending && profile.id !in sent)) return false
+        if (busy || profile !in rows.value || (profile.pending && profile.id !in cleared)) return false
         val clean = name.trim()
         if (clean.isEmpty() || clean.length > 40 ||
             rows.value.any { it.id != profile.id && it.name.equals(clean, true) }) {
@@ -122,16 +129,15 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         frames.forget(profile.id)
         revision++
         refreshTabs()
-        sent = sent - profile.id
+        cleared = cleared - profile.id
         try {
-            requests.purge(profile.id)
-            // This API only dispatches the command. Keep the journal and never reopen this UUID.
-            engine.requestClear(Tab(profile.id))
-            sent = sent + profile.id
+            requests.awaitCancellation(profile.id)
+            check(engine.clear(Tab(profile.id)))
+            cleared = cleared + profile.id
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            report("Permintaan hapus gagal. Profil tetap diblokir.")
+            report("Profil diblokir. Tutup aplikasi sepenuhnya lalu buka lagi untuk mengulang penghapusan.")
         }
     }
 
@@ -139,23 +145,28 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         dao.all().filter { it.pending }.forEach { clearContext(it) }
     }
 
-    private fun create(tab: Tab, opener: Tab?) = GeckoPage(
-        tab, opener, requests, ::interactive, ::popup, ::closed,
-        { frames.remove(it); revision++ }, ::report,
-    )
+    private fun create(tab: Tab, opener: Tab?, url: String): WebPage {
+        val context = MutableContextWrapper(app)
+        val view = engine.create(tab, context)
+        return try {
+            WebPage(tab, opener, view, context, requests, ::interactive, ::popup, ::closed,
+                { frames.remove(it); revision++ }, ::report).also { it.open(url) }
+        } catch (failure: Exception) {
+            view.destroy()
+            throw failure
+        }
+    }
 
     private fun refreshTabs() {
         openTabs = sessions.tabs
     }
 
-    private fun select(tab: Tab, full: Boolean, opener: Tab? = null): GeckoPage? {
-        if (busy || !available(tab.profileId)) return null
+    private fun select(tab: Tab, full: Boolean, opener: Tab? = null, url: String = HOME): WebPage? {
+        if (!supported || busy || !available(tab.profileId)) return null
         val old = screen
         val page = try {
             sessions.show(tab, full, opener) {
-                create(tab, opener).also { fresh ->
-                    if (opener == null) engine.open(fresh)
-                }
+                create(tab, opener, url)
             }
         } catch (_: Exception) {
             if (sessions.current == null) dashboard()
@@ -170,7 +181,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         }
         requests.cancel()
         if (old != null && old.page !== page) old.page.deactivate()
-        if (page.session.isOpen) page.session.setActive(visible)
+        if (visible) page.activate() else page.deactivate()
         screen = Display(requireNotNull(sessions.current), page, full)
         refreshTabs()
         return page
@@ -181,15 +192,15 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         if (select(tab, full) != null && !full) expanded = tab.profileId
     }
 
-    private fun popup(parent: GeckoPage): GeckoSession? {
-        if (!interactive(parent)) return null
+    private fun popup(parent: WebPage, url: String) {
+        if (!interactive(parent) || origin(url) == null) return
         val id = parent.tab.profileId
         if (sessions.tabs.count { it.profileId == id && !it.main } >= 2 || sessions.full) {
             chooseTab = true
             report("Tutup satu tab dan buka kembali tautannya.")
-            return null
+            return
         }
-        return select(Tab(id, UUID.randomUUID().toString()), true, parent.tab)?.session
+        select(Tab(id, UUID.randomUUID().toString()), true, parent.tab, url)
     }
 
     fun dashboard() {
@@ -215,7 +226,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         }
     }
 
-    private fun closed(page: GeckoPage, crash: Boolean) {
+    private fun closed(page: WebPage, crash: Boolean) {
         if (sessions[page.tab] !== page) return
         if (crash) {
             frames.remove(page.tab)
@@ -261,35 +272,45 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     fun navigate(address: String) {
         val url = address.trim().let { if ("://" in it) it else "https://$it" }
         if (origin(url) == null) report("Masukkan alamat HTTPS yang valid.")
-        else screen?.page?.session?.loadUri(url)
+        else screen?.page?.session?.loadUrl(url)
     }
 
     // Called by one lifecycle-bound capture loop. Only one outstanding request per view.
-    fun capture(display: Display, view: GeckoView, done: () -> Unit) {
+    fun capture(display: Display, view: WebView, done: () -> Unit) {
         val page = display.page
         val document = page.document
         val paintEpoch = page.paintEpoch
         fun valid() = visible && sessions.accepts(display.ticket) && page.document == document &&
             page.paintEpoch == paintEpoch && page.painted && page.site != null &&
-            view.isAttachedToWindow && view.session === page.session
+            view === page.session && view.isAttachedToWindow
         if (!valid() || view.width == 0 || view.height == 0) return done()
         try {
-            view.capturePixels().accept({ bitmap ->
-                try {
-                    if (bitmap != null && valid()) {
-                        val width = minOf(bitmap.width, 640)
-                        val height = (bitmap.height.toLong() * width / bitmap.width).toInt().coerceAtLeast(1)
-                        val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            view.postVisualStateCallback(display.ticket.generation, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    try {
+                        if (!valid() || view.width <= 0 || view.height <= 0) return
+                        val scale = minOf(1f, 640f / view.width, 1280f / view.height)
+                        val bitmap = Bitmap.createBitmap(
+                            (view.width * scale).toInt().coerceAtLeast(1),
+                            (view.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888,
+                        )
+                        val canvas = Canvas(bitmap)
+                        canvas.scale(scale, scale)
+                        canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+                        view.draw(canvas)
                         val frame = FrameCache.Frame(
-                            display.ticket, scaled, scaled.allocationByteCount,
+                            display.ticket, bitmap, bitmap.allocationByteCount,
                             System.currentTimeMillis(), SystemClock.elapsedRealtime(),
                         )
                         if (valid() && frames.publish(frame, sessions)) revision++
+                    } catch (_: RuntimeException) {
+                        // Keep the last timestamped snapshot when a surface cannot be drawn.
+                    } finally {
+                        done()
                     }
-                } finally {
-                    done()
                 }
-            }, { done() })
+            })
         } catch (_: IllegalStateException) {
             done()
         }
@@ -299,7 +320,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         visible = started
         val page = screen?.page ?: return
         if (!started) page.deactivate()
-        else if (page.session.isOpen) page.session.setActive(true)
+        else page.activate()
     }
 
     override fun onTrimMemory(level: Int) {
