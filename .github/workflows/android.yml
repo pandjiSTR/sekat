@@ -49,7 +49,7 @@ jobs:
           gradle-version: '9.6.0'
       - name: Unit tests, lint and debug build
         run: gradle --no-daemon --stacktrace --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-      - name: Check executed Phase 0 tests
+      - name: Check executed session and profile tests
         run: |
           python3 - <<'PY'
           import os
@@ -63,8 +63,8 @@ jobs:
                        for case in cases)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"- SessionManagerTest {passed}/{len(cases)} passed", file=summary)
-          if passed < 20 or passed != len(cases):
-              raise SystemExit("Phase 0 requires all 20 session tests to run successfully.")
+          if passed < 23 or passed != len(cases):
+              raise SystemExit("All 23 session and profile tests must run successfully.")
           PY
       - name: Save test and lint reports
         if: always()

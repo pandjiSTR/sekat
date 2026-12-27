@@ -1,6 +1,8 @@
 package id.sekat.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,11 +23,13 @@ import id.sekat.app.Display
 import id.sekat.app.browser.HOME
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
+import id.sekat.app.data.matches
 
 @Composable
 fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<Profile>) {
     val page = display.page
     var switch by remember(display.ticket) { mutableStateOf(false) }
+    var search by remember(display.ticket) { mutableStateOf("") }
     var address by remember(display.ticket) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -54,7 +58,11 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                     ) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(40.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column {
+                            Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (profile.groupName.isNotBlank()) Text(profile.groupName, maxLines = 1,
+                                style = MaterialTheme.typography.labelSmall, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     TextButton(onClick = { model.chooseTab = true }) {
                         Text("Tab (${model.openTabs.count { it.profileId == profile.id }})")
@@ -92,7 +100,8 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                         label = { Text("Alamat HTTPS") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
-                    TextButton(onClick = { address = false; model.navigate(HOME) }) { Text("Buka Muse.ai") }
+                    TextButton(onClick = { address = false; model.navigate(profile.homepage) }) { Text("Buka beranda profil") }
+                    TextButton(onClick = { address = false; model.openTab(profile.id) }) { Text("Tab baru di profil ini") }
                     Text("Masuk langsung di muse.ai dengan email atau nomor ponsel jika ditawarkan. Jika penyedia memblokir login di browser ini, gunakan metode lain yang tersedia di situs.",
                         style = MaterialTheme.typography.bodySmall)
                 }
@@ -109,20 +118,31 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
         onDismissRequest = { switch = false },
         title = { Text("Pindah profil") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text("Simpan draf penting. Halaman dapat dimuat ulang jika memori menipis.")
-                rows.filterNot { it.pending }.forEach { target ->
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Cari profil") }, singleLine = true)
+                val candidates = rows.filter { !it.pending && it.matches(search) }.sortedByDescending { it.pinned }
+                if (candidates.isEmpty()) Text("Tidak ada profil yang cocok.")
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                items(candidates, key = { it.id }) { target ->
                     Row(
                         Modifier.fillMaxWidth().clickable {
                             switch = false
+                            search = ""
                             model.open(Tab(target.id))
                         }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProfileAvatar(target.avatarKey)
                         Spacer(Modifier.width(12.dp))
-                        Text(target.name)
+                        Column {
+                            Text(target.name)
+                            if (target.groupName.isNotEmpty()) Text(target.groupName,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
                     }
+                }
                 }
             }
         },
@@ -143,7 +163,8 @@ fun TabDialog(model: BrowserModel, profiles: List<Profile>) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(36.dp))
                         TextButton(onClick = { model.chooseTab = false; model.open(tab) }, modifier = Modifier.weight(1f)) {
-                            Text(profile.name + if (tab.main) " · Utama" else " · Tab ${index + 1}")
+                            Text(listOf(profile.name, profile.groupName,
+                                if (tab.main) "Utama" else "Tab ${index + 1}").filter { it.isNotEmpty() }.joinToString(" · "))
                         }
                         TextButton(onClick = { model.chooseTab = false; model.release(tab) }) {
                             Text(if (tab.main) "Lepas" else "Tutup")

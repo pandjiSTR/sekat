@@ -16,6 +16,7 @@ import coil3.SingletonImageLoader
 import coil3.request.allowHardware
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
+import id.sekat.app.data.ProfileDraft
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -54,7 +55,7 @@ class WebViewJourneyTest {
     @Before fun launch() {
         model = main { ViewModelProvider(ui.activity)[BrowserModel::class.java] }
         check(model.supported) { "MULTI_PROFILE unavailable" }
-        await { !model.busy && model.profiles.value.size == 2 }
+        await { !model.busy && model.ready && model.profiles.value.size >= 2 }
         check(profile(0).id != profile(1).id)
         check(main { model.openTabs.isEmpty() })
     }
@@ -213,6 +214,7 @@ class WebViewJourneyTest {
     }
 
     @Test fun isolateAndSwitch() {
+        check(model.profiles.value.size == 2)
         val a = profile(0)
         val b = profile(1)
         ui.onNodeWithText(a.name).assertIsDisplayed()
@@ -264,7 +266,16 @@ class WebViewJourneyTest {
         ui.onNodeWithContentDescription("Pratinjau hanya-baca").performTouchInput { click() }
         await { model.screen?.fullscreen == true && model.screen?.page?.session === first }
         check(js(first, "window.alive === true && window.touches === 0") == "true")
-        check(main { model.saveIdentity(a, "A baru", a.avatarKey) })
+        main {
+            model.openTab(a.id)
+            val child = checkNotNull(model.screen).page
+            check(!child.tab.main && child.opener == tab)
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            check(WebViewCompat.getProfile(child.session).name == a.id)
+            model.release(child.tab)
+            check(model.screen?.page?.session === first)
+        }
+        check(main { model.save(a, ProfileDraft("A baru", a.avatarKey, "Pribadi")) })
         await { !model.busy && profile(0).name == "A baru" }
         check(profile(0).id == a.id)
     }
@@ -297,6 +308,50 @@ class WebViewJourneyTest {
         }
         text(profile(1).name)
         storage(main { checkNotNull(model.screen).page.session }, "B")
+    }
+
+    @Test fun createBatch() {
+        check(model.profiles.value.size == 2)
+        icon("Tambah profil")
+        text("Banyak")
+        icon("Astronaut")
+        ui.onNodeWithTag("draft-name").performTextReplacement("Tim")
+        ui.onNodeWithTag("draft-count").performTextReplacement("48")
+        ui.onNodeWithTag("draft-group").performTextReplacement("Kerja")
+        ui.onNodeWithTag("draft-home").performTextReplacement("https://sekat.test/start")
+        text("Buat 48 profil")
+        await { !model.busy && model.profiles.value.size == 50 }
+        check(model.profiles.value.map { it.id }.toSet().size == 50)
+        ui.onNodeWithTag("search").performTextReplacement("sekat.test")
+        ui.onNodeWithText("Tim 01").assertIsDisplayed()
+        text("Pilih semua")
+        text("Sematkan")
+        await { !model.busy && model.profiles.value.count { it.pinned } == 48 }
+        icon("Tampilan kisi")
+        await { model.grid.value }
+        check(main { model.openTabs.isEmpty() })
+    }
+
+    @Test fun restoreFifty() {
+        await { model.grid.value }
+        val all = model.profiles.value
+        check(all.size == 50 && all.map { it.id }.distinct().size == 50)
+        check(all.drop(2).all {
+            it.pinned && it.groupName == "Kerja" && it.avatarKey == "astronaut" &&
+                it.homepage == "https://sekat.test/start"
+        })
+        ui.onNodeWithTag("profiles").performScrollToIndex(47)
+        ui.onNodeWithText("Tim 48").assertIsDisplayed()
+        icon("Menu Tim 48")
+        text("Edit profil")
+        ui.onNodeWithTag("draft-name").performTextReplacement("Dibatalkan")
+        icon("Batalkan perubahan")
+        check(model.profiles.value == all && main { model.openTabs.isEmpty() })
+        text("Tim 48")
+        await { model.screen?.page?.tab?.profileId == profile(49).id }
+        icon("Kembali ke profil")
+        ui.onNodeWithText("Tim 48").assertIsDisplayed()
+        check(main { model.openTabs.size == 1 })
     }
 
     @Test fun replaceAndVerify() {

@@ -111,6 +111,10 @@ Basis data baru hanya mengimpor UUID, nama, slot dan avatar profil aktif pada pe
 
 Gunakan dua skrip berbeda pada origin dan scope yang sama di WebView emulator. Periksa daftar registrasi dan identitas pekerja aktif dengan MessageChannel. Izin Android berlaku untuk seluruh aplikasi. Persetujuan situs diperiksa per dokumen aktif dan tidak disimpan. Uji dua arah dengan GPS emulator lalu cabut izin Android dan periksa penolakan. Jangan catat koordinat atau beri izin lokasi presisi.
 
+## D14 · Fase 1 dan metadata profil
+
+28 Desember 2026. Pengguna meminta kelanjutan setelah uji isolasi emulator. Pertahankan status eksperimen sampai matriks HP selesai. Room versi 2 menambah grup, beranda dan pin. Migrasi mempertahankan UUID serta jurnal hapus. Grup bawaan menjadi penanda inisialisasi agar menghapus profil terakhir tidak memunculkan kembali dua profil lama. Hapus data dahulu sebelum menghapus metadata atau membuat pengganti. Batasi 50 profil dan terapkan validasi satu batch sebelum transaksi. DataStore menyimpan mode daftar atau kisi. Layar Monitor dan kunci biometrik mengikuti tahap tersendiri.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

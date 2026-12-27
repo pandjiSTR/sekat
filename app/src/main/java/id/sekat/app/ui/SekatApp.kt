@@ -7,10 +7,19 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
+import id.sekat.app.data.matches
+import id.sekat.app.browser.origin
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.*
@@ -56,7 +65,8 @@ private val typography = Typography().let { base ->
 fun SekatApp(model: BrowserModel) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, typography = typography) {
         val rows by model.profiles.collectAsStateWithLifecycle()
-        val scroll = rememberScrollState()
+        val state = rememberLazyGridState()
+        val filters = remember { Filters() }
         val display = model.screen
         val profile = rows.find { it.id == display?.ticket?.tab?.profileId && !it.pending }
         val messages = remember { SnackbarHostState() }
@@ -76,29 +86,7 @@ fun SekatApp(model: BrowserModel) {
                     Browser(model, display, profile, rows)
                     SiteDialogs(model.requests, profile.name)
                 } else {
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SekatLogo(background = MaterialTheme.colorScheme.background)
-                            Spacer(Modifier.width(8.dp))
-                            Text("sekat", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("Profil", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                        Text("Ketuk profil untuk membuka situs. Gunakan panah untuk melihat pratinjau.",
-                            style = MaterialTheme.typography.bodyMedium)
-                        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (!model.busy && rows.isEmpty()) {
-                            Button(onClick = model::start) { Text("Coba muat profil lagi") }
-                        }
-                        if (!model.supported) {
-                            Text("WebView di perangkat ini belum mendukung profil terpisah. Perbarui Android System WebView lalu buka kembali Sekat.",
-                                color = MaterialTheme.colorScheme.error)
-                        }
-                        rows.forEach { row -> key(row.id) { ProfileCard(model, row) } }
-                    }
+                    Dashboard(model, rows, state, filters)
                 }
                 if (model.chooseTab) TabDialog(model, rows)
             }
@@ -106,33 +94,188 @@ fun SekatApp(model: BrowserModel) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProfileCard(model: BrowserModel, profile: Profile) {
+private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, filters: Filters) {
+    val grid by model.grid.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val matches = remember(rows, filters.query, filters.group, filters.pinned) {
+        rows.filter {
+            it.matches(filters.query) && (filters.group == null || it.groupName == filters.group) &&
+                (!filters.pinned || it.pinned)
+        }.sortedByDescending { it.pinned }
+    }
+    fun top() {
+        selection = emptySet()
+        scope.launch { state.scrollToItem(0) }
+    }
+    fun reset() {
+        filters.query = ""
+        filters.pinned = false
+        filters.group = null
+        top()
+    }
+    fun toggle(id: String) {
+        selection = if (id in selection) selection - id else selection + id
+    }
+    BackHandler(selection.isNotEmpty()) { selection = emptySet() }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SekatLogo(background = MaterialTheme.colorScheme.background)
+            Spacer(Modifier.width(8.dp))
+            Text("sekat", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+            IconButton(onClick = model::toggleGrid) {
+                val label = if (grid) "Tampilan daftar" else "Tampilan kisi"
+                val ink = MaterialTheme.colorScheme.onBackground
+                Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
+                    val step = size.width / 2
+                    for (r in 0..1) for (c in 0..1) {
+                        val w = if (grid) (if (c == 0) .22f else .66f) else .43f
+                        val x = if (grid && c == 1) .34f else c * .57f
+                        drawRoundRect(ink, Offset(size.width * x, r * step + step * .1f),
+                            Size(size.width * w, step * .74f), CornerRadius(3f))
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Profil", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            Text("  ${matches.size}", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(filters.query, { filters.query = it; top() },
+            Modifier.fillMaxWidth().testTag("search"), singleLine = true,
+            placeholder = { Text("Cari nama, grup, atau domain") }, shape = RoundedCornerShape(16.dp),
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = {
+                if (filters.query.isNotEmpty()) IconButton(onClick = { filters.query = ""; top() }) {
+                    Icon(Icons.Default.Close, "Bersihkan pencarian")
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = Color.Transparent,
+            ))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(filters.group == null && !filters.pinned, { reset() }, { Text("Semua") })
+            FilterChip(filters.pinned, { filters.pinned = !filters.pinned; top() }, { Text("Disematkan") })
+            rows.map { it.groupName }.distinct().filter { it.isNotEmpty() }.forEach { group ->
+                FilterChip(filters.group == group, {
+                    filters.group = group.takeUnless { it == filters.group }
+                    top()
+                }, { Text(group) })
+            }
+        }
+        if (!model.supported) Text("Perbarui Android System WebView untuk menggunakan profil terpisah.",
+            color = MaterialTheme.colorScheme.error)
+        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (!model.ready && !model.busy) Button(onClick = model::start) { Text("Coba muat profil lagi") }
+        if (model.ready && matches.isEmpty()) {
+            Text(if (rows.isEmpty()) "Buat profil pertama Anda." else "Tidak ada profil yang cocok.")
+            if (rows.isNotEmpty()) TextButton(onClick = ::reset) { Text("Reset filter") }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (grid) 2 else 1),
+            state = state, modifier = Modifier.weight(1f).fillMaxWidth().testTag("profiles"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
+            items(matches, key = { it.id }, span = { item ->
+                GridItemSpan(if (item.id == model.expanded || item.pending) maxLineSpan else 1)
+            }) { row ->
+                ProfileCard(model, row, grid && row.id != model.expanded && !row.pending,
+                    selection.isNotEmpty(), row.id in selection,
+                    { toggle(row.id) }, { editing = row.id })
+            }
+        }
+        Surface(Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(32.dp),
+            shadowElevation = 4.dp) {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (selection.isEmpty()) {
+                    TextButton(onClick = { top() }) { Text("Profil") }
+                    FilledIconButton(onClick = { creating = true }, enabled = model.ready && !model.busy,
+                        modifier = Modifier.size(52.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface,
+                            contentColor = MaterialTheme.colorScheme.surface)) {
+                        Icon(Icons.Default.Add, "Tambah profil", Modifier.size(32.dp))
+                    }
+                    TextButton(enabled = matches.any { !it.pending }, onClick = {
+                        selection = matches.filterNot { it.pending }.map { it.id }.toSet()
+                    }) { Text("Pilih semua") }
+                } else {
+                    IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Default.Close, "Batal memilih") }
+                    Text("${selection.size} dipilih")
+                    val pin = rows.any { it.id in selection && !it.pinned }
+                    TextButton(enabled = !model.busy, onClick = {
+                        model.pin(selection, pin)
+                        selection = emptySet()
+                    }) { Text(if (pin) "Sematkan" else "Lepas pin") }
+                }
+            }
+        }
+    }
+    val original = rows.find { it.id == editing }
+    if (creating || original != null) ProfileEditor(model, rows, original, filters.group.orEmpty(),
+        dismiss = { creating = false; editing = null },
+        saved = { creating = false; editing = null; reset() })
+}
+
+private class Filters {
+    var query by mutableStateOf("")
+    var group by mutableStateOf<String?>(null)
+    var pinned by mutableStateOf(false)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ProfileCard(
+    model: BrowserModel, profile: Profile, compact: Boolean, choosing: Boolean,
+    chosen: Boolean, toggle: () -> Unit, edit: () -> Unit,
+) {
     val tab = remember(profile.id) { Tab(profile.id) }
     val expanded = model.expanded == profile.id
-    val pinned = model.pinned(tab)
+    val pinned = profile.pinned
     val available = model.supported && !model.busy && !profile.pending
     var menu by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+
     val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(EXPAND_MS), label = "chevron")
-    Surface(shape = cardShape, shadowElevation = 1.dp) {
-        Column(Modifier.fillMaxWidth().animateContentSize(tween(EXPAND_MS)).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f).clickable(enabled = available, onClickLabel = "Buka profil") {
-                        model.open(tab)
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ProfileAvatar(profile.avatarKey, Modifier.testTag("avatar-${profile.slot}"))
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                        if (!profile.pending) Status(model, tab, pinned)
-                    }
+    Surface(shape = cardShape, shadowElevation = 1.dp,
+        color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(EXPAND_MS)).padding(if (compact) 10.dp else 14.dp)) {
+            val action = Modifier.combinedClickable(
+                enabled = available, onClickLabel = if (choosing) "Pilih profil" else "Buka profil",
+                onLongClickLabel = "Pilih beberapa profil", onLongClick = toggle,
+                onClick = { if (choosing) toggle() else model.open(tab) },
+            )
+            @Composable fun Identity() {
+                ProfileAvatar(profile.avatarKey, Modifier.testTag("avatar-${profile.slot}"))
+                Spacer(Modifier.size(10.dp))
+                Column {
+                    Text(profile.name, style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (profile.groupName.isNotEmpty()) Text(profile.groupName,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!profile.pending) Status(model, tab, pinned, profile.homepage)
                 }
-                if (!profile.pending) {
+            }
+            if (compact) Column(Modifier.fillMaxWidth().then(action)) { Identity() }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (!compact) Row(Modifier.weight(1f).then(action), verticalAlignment = Alignment.CenterVertically) {
+                    Identity()
+                }
+                if (choosing && !profile.pending) {
+                    Checkbox(checked = chosen, onCheckedChange = { toggle() })
+                } else if (!profile.pending) {
                     IconButton(onClick = { model.togglePreview(profile.id) }, enabled = available) {
                         Icon(Icons.Default.KeyboardArrowDown,
                             if (expanded) "Tutup pratinjau ${profile.name}" else "Lihat pratinjau ${profile.name}",
@@ -145,10 +288,10 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Edit profil") }, onClick = {
                                 menu = false
-                                editing = true
+                                edit()
                             })
                             DropdownMenuItem(text = { Text(if (pinned) "Lepas pin" else "Pin sesi") },
-                                onClick = { model.pin(tab); menu = false })
+                                onClick = { model.pin(setOf(profile.id), !pinned); menu = false })
                             if (tab in model.openTabs) {
                                 DropdownMenuItem(text = { Text("Lepas sesi") },
                                     onClick = { menu = false; model.release(tab) })
@@ -163,7 +306,10 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
                 val cleared = profile.id in model.cleared
                 if (cleared) {
                     Text("Profil telah dihapus dari WebView. Pembersihan disk dapat berlanjut.")
-                    OutlinedButton(onClick = { editing = true }, enabled = !model.busy) {
+                    TextButton(enabled = !model.busy, onClick = { model.discard(profile) }) {
+                        Text("Hapus dari daftar")
+                    }
+                    OutlinedButton(onClick = { edit() }, enabled = !model.busy) {
                         Text("Buat profil pengganti")
                     }
                 } else {
@@ -194,34 +340,11 @@ private fun ProfileCard(model: BrowserModel, profile: Profile) {
         },
         dismissButton = { TextButton(onClick = { erase = false }) { Text("Batal") } },
     )
-    if (editing) {
-        var draft by remember(profile.name) { mutableStateOf(profile.name) }
-        var draftKey by remember(profile.avatarKey) { mutableStateOf(profile.avatarKey) }
-        var invalid by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text(if (profile.pending) "Buat profil pengganti" else "Edit profil") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AvatarSelector(selectedKey = draftKey, onSelect = { draftKey = it })
-                    if (profile.pending) Text("Profil baru akan memakai sesi terpisah. Profil lama tetap diblokir.")
-                    OutlinedTextField(draft, { draft = it; invalid = false }, singleLine = true,
-                        isError = invalid, label = { Text("Nama profil") })
-                    if (invalid) Text("Pilih nama unik sepanjang 1–40 karakter.", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !model.busy, onClick = {
-                    if (model.saveIdentity(profile, draft, draftKey)) editing = false else invalid = true
-                }) { Text(if (profile.pending) "Buat profil" else "Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Batal") } },
-        )
-    }
+
 }
 
 @Composable
-private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean) {
+private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: String) {
     val frame = model.snapshot(tab)
     val selected = model.screen?.takeIf { it.ticket.tab == tab }
     var fresh by remember(frame, selected) {
@@ -243,8 +366,8 @@ private fun Status(model: BrowserModel, tab: Tab, pinned: Boolean) {
         }
         selected != null -> if (selected.page.loading) "Memuat…" else "Menunggu cuplikan"
         tab in model.openTabs -> "Siaga"
-        else -> "muse.ai"
+        else -> origin(homepage)?.removePrefix("https://") ?: "Beranda"
     }
     Text(if (pinned) "$text · Pin" else text, style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

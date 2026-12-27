@@ -34,6 +34,8 @@ Tes JVM mencakup pemetaan UUID, penggunaan ulang sesi, pin, kapasitas 1 dan 3, L
 
 ## Uji emulator di GitHub Actions
 
+Pada [dcc6674](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) ketujuh tahap isolasi lulus. Service worker A dan B membalas pesan dengan identitas masing-masing pada scope yang sama. Registrasi B bertahan setelah penggantian A. Izin lokasi perkiraan diuji dua arah dengan penyedia uji Android, lalu ditolak setelah pencabutan izin OS. Tidak ada koordinat yang disimpan. Fase 1 menambahkan dua tahap untuk membuat 48 profil tambahan dan memeriksa 50 profil setelah restart.
+
 [Sekat Emulator](.github/workflows/emulator.yml) dijalankan untuk push kode ke main atau secara manual. [Skrip runner](.github/scripts/emulator.sh) menjalankan [tujuh tahap](app/src/androidTest/java/id/sekat/app/WebViewJourneyTest.kt) berurutan dengan force-stop, tanpa instal ulang atau penghapusan data global. Lihat D12. Periksa SHA dan artifact `Sekat-emulator-API36`.
 
 1. Buka dashboard, tulis dan baca cookie persisten, localStorage, IndexedDB dan Cache Storage pada origin yang sama. Pindah sepuluh kali. Uji frame Live dan ketukan menuju fullscreen tanpa reload. Ganti nama A.

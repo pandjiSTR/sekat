@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
-- **Pembaruan terakhir** — 27 Desember 2026
-- **Tahap saat ini** — Fase 0. [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52100855559) dan [Android](https://github.com/pandjiSTR/sekat/actions/runs/52100855374) lulus pada 4765258 di main. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972766293) 28,76 MiB tersedia hingga 3 Januari 2027 pukul 18.22 WIB.
-- **Langkah berikutnya** — Uji versi penyedia WebView dan dua akun pada HP menurut [matriks fase 0](PHASE0.md).
+- **Pembaruan terakhir** — 28 Desember 2026
+- **Tahap saat ini** — Fase 1 dimulai atas arahan pengguna. Tujuh tahap emulator dan build lulus pada dcc6674. Uji HP Fase 0 tetap terbuka.
+- **Langkah berikutnya** — Verifikasi 50 profil melalui CI dan lengkapi bukti manual di HP.
 
 ## Cara memperbarui
 
@@ -33,6 +33,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ### Fase 0 · Eksperimen
 
+- [x] AVD API 36 — Isolasi service worker, izin lokasi dua arah dan pencabutan OS pada dcc6674.
+
 - [x] Emulator API 36 — Uji empat penyimpanan A/B, pergantian, restart, preview ke fullscreen, hapus A dan pengganti tanpa memengaruhi B.
 
 - [x] Migrasi kode ke WebView, pemeriksaan fitur dan 20 metode tes JVM. Pemeriksaan teks.
@@ -56,6 +58,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 - [ ] 0E — Bandingkan kandidat pada perangkat yang sama, catat yang tidak didukung dan putuskan engine atau dokumentasikan penghambat.
 
 ### Fase 1 · Alur inti
+
+- [x] Kode form tunggal dan massal, pencarian, grup, pin, multi-select, pilihan daftar/kisi, tab dan tes emulator. Pemeriksaan teks.
 
 - [ ] 1A — Metadata, preferensi, grup, cari, filter, pin, multi-select, daftar/grid dan posisi gulir.
 - [ ] 1B — Buat/edit, pembuatan massal, validasi dan avatar konsisten setelah simpan, batal serta restart.
@@ -81,6 +85,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `dcc6674a77d99d964983f675f308826069dcf086` / sama | [Emulator 52142456112](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) · [Android 52142455993](https://github.com/pandjiSTR/sekat/actions/runs/52142455993) | Android dan tujuh tahap emulator lulus. SHA checkout dan artifact cocok. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52142456112/artifacts/17989885091). Isolasi service worker A/B, izin lokasi dua arah dan pencabutan OS lulus pada API 36, WebView 133.0.6943.137. |
 | 28 Des 2026 · Emulator | `4276c1b3948a76c8b3037e349cc5699066420093` / sama | [Emulator 52141704745](https://github.com/pandjiSTR/sekat/actions/runs/52141704745) · [Android 52141704777](https://github.com/pandjiSTR/sekat/actions/runs/52141704777) | Android, serviceWorkers dan locationRevoked lulus. Kedua permintaan lokasi yang disetujui timeout saat hanya memakai GPS. Gunakan penyedia network dan fused sintetis pada AVD tanpa jaringan. |
 | 28 Des 2026 · Emulator | `bb8ae32b3cfdcc88a38fc70d3c6b39d365f9f273` / sama | [Emulator 52141381203](https://github.com/pandjiSTR/sekat/actions/runs/52141381203) · [Android 52141381234](https://github.com/pandjiSTR/sekat/actions/runs/52141381234) | Build Android lulus. Kompilasi androidTest gagal karena pengendali per profil meminta ServiceWorkerClient platform. Ganti tipe klien pengujian. |
 | 27 Des 2026 · Emulator | `4765258617e61ccf18ec95f2f25b57df16e7feb5` / sama | [Emulator 52100855559](https://github.com/pandjiSTR/sekat/actions/runs/52100855559) · [Android 52100855374](https://github.com/pandjiSTR/sekat/actions/runs/52100855374) | Lulus. Checkout, main dan ketiga artifact cocok. 20 tes JVM, lint dan [APK](https://github.com/pandjiSTR/sekat/actions/runs/52100855374/artifacts/17972766293) 30.155.645 byte. Tiga tahap instrumentasi lulus dalam job 3 menit 54 detik. [Dashboard dan frame](https://github.com/pandjiSTR/sekat/actions/runs/52100855559/artifacts/17972647653) ditinjau. HP belum diuji. |
@@ -102,6 +107,8 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**28 Desember 2026 · Isolasi dan Fase 1** — Verifikasi SHA melalui GitHub CLI, periksa API Android dan MDN lewat Context7. Setelah tujuh tahap lulus, mulai Fase 1 sesuai arahan pengguna. Lihat D13–D14. Login nyata, HP dan penghapusan fisik disk belum dibuktikan.
 
 **27 Desember 2026 · Instrumentasi** — Siapkan workflow emulator API 36 dan tiga tahap pengujian WebView. Lihat [D12](DECISIONS.md) dan [skenario](PHASE0.md). Run 52100085086 lulus setelah menyamakan lokasi AVD dan memakai respons lokal saat navigasi. Pada 4765258 ketiga tahap kembali lulus. Verifikasi visual menunjukkan logo, dua avatar dan frame sintetis. Pengujian memakai WebView 133.0.6943.137 di API 36. Login Muse.ai, service worker, izin lokasi dan penghapusan fisik disk belum diuji. Verifikasi CI dan HP terpisah.
 

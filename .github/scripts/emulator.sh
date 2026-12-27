@@ -100,4 +100,6 @@ exercise locationRevoked || failed=1
 test "$failed" = 0
 exercise restartAndErase
 exercise replaceAndVerify
-report "- Seven instrumentation runs passed on the same installation."
+exercise createBatch
+exercise restoreFifty
+report "- Nine instrumentation runs passed on the same installation."

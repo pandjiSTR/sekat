@@ -4,6 +4,12 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 28 Desember 2026 · Fase 1
+
+- Tambahkan pembuatan satu atau banyak profil, edit grup dan beranda HTTPS, validasi nama per grup serta pin persisten.
+- Tambahkan pencarian, filter, kisi, pilih banyak dan pemulihan posisi daftar. Pemilih browser mendukung pencarian dan tab baru dapat dibuka dari dialog alamat.
+- Perluas pemeriksaan CI ke 23 tes JVM dan sembilan tahap emulator termasuk pembuatan serta pemulihan 50 profil.
+
 ### 27 Desember 2026 · Isolasi WebView
 
 - Tambah pengujian service worker A/B dengan scope sama, pesan pekerja dan pemeriksaan setelah restart serta penggantian profil. Uji persetujuan dan penolakan lokasi dua arah, lalu pencabutan izin Android.

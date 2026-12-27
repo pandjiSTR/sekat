@@ -1,6 +1,7 @@
 package id.sekat.app.browser
 
 import id.sekat.app.data.Profile
+import id.sekat.app.data.ProfileDraft
 import id.sekat.app.data.initialProfile
 import java.util.UUID
 import org.junit.Assert.*
@@ -13,6 +14,36 @@ class SessionManagerTest {
     private val closed = mutableListOf<Tab>()
     private fun owner(capacity: Int = 3) =
         SessionManager<Tab>({ time }, capacity) { closed.add(it) }
+
+    @Test fun batchNamesRespectGroupAndCapacity() {
+        val batch = ProfileDraft(" Tim ", "glasses", "Kerja", count = 50)
+        val all = batch.build(emptyList(), null)
+        assertEquals("Tim 01", all.first().name)
+        assertEquals("Tim 50", all.last().name)
+        assertEquals(50, all.map { it.id }.distinct().size)
+        assertNotNull(batch.copy(count = 1).error(all, null))
+        val conflict = batch.copy(name = "tim 01", group = "kerja", count = 1)
+        assertNotNull(conflict.error(all.take(1), null))
+        assertNull(conflict.copy(group = "lain").error(all.take(1), null))
+    }
+
+    @Test fun rejectUnsafeHomepageAndInvalidRange() {
+        val draft = ProfileDraft("A", "chef")
+        for (url in listOf("javascript:alert(1)", "http://sekat.test", "https://user@sekat.test", "file:///")) {
+            assertNotNull(draft.copy(home = url).error(emptyList(), null))
+        }
+        assertNotNull(draft.copy(first = 9999, count = 2).error(emptyList(), null))
+        assertNotNull(draft.copy(count = 0).error(emptyList(), null))
+    }
+
+    @Test fun groupAvatarAndHomepageEditsKeepIdentity() {
+        val old = Profile(a.profileId, 0, "A", "glasses")
+        val next = ProfileDraft("B", "chef", "Kerja", "https://sekat.test/").build(listOf(old), old).single()
+        assertEquals(old.id, next.id)
+        assertEquals(old.slot, next.slot)
+        assertEquals("chef", next.avatarKey)
+        assertEquals("Kerja", next.groupName)
+    }
 
     @Test fun profileOwnsContextAcrossTabsAndEdits() {
         val profile = Profile(a.profileId, 0, "A", "glasses")
