@@ -17,6 +17,7 @@ import id.sekat.app.ui.SekatApp
 class MainActivity : ComponentActivity() {
     private val model: BrowserModel by viewModels()
     private var prompt: CancellationSignal? = null
+    private val activityMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
 
     @Suppress("DEPRECATION")
     fun authenticate(action: () -> Unit) {
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
         val committed = Runnable {
             if (BuildConfig.BUILD_TYPE == "startup" || BuildConfig.BUILD_TYPE == "benchmark") {
                 val elapsed = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                android.util.Log.i("SekatTiming", "ready_ms=$elapsed")
+                android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} ready_ms=$elapsed")
             }
             reportFullyDrawn()
         }

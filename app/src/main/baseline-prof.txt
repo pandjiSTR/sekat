@@ -13,3 +13,9 @@ HSPLid/sekat/app/ui/ProfileAvatarKt**->**(**)**
 HPLid/sekat/app/ui/RendererKt**->**(**)**
 HPLid/sekat/app/ui/BrowserKt**->**(**)**
 HPLid/sekat/app/browser/SessionManager**->**(**)**
+HSPLandroidx/room/**->**(**)**
+HSPLandroidx/datastore/preferences/**->**(**)**
+HSPLandroidx/datastore/core/**->**(**)**
+HSPLcoil3/compose/**->**(**)**
+HSPLandroidx/compose/material3/SurfaceKt**->**(**)**
+HSPLandroidx/compose/material3/ChipKt**->**(**)**

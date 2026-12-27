@@ -44,8 +44,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     private val sessions = SessionManager<WebPage>(SystemClock::elapsedRealtime, capacity = liveLimit, dispose = WebPage::close)
     private val frames = FrameCache<Bitmap>()
     private var revision by mutableIntStateOf(0)
-    private val rows = MutableStateFlow<List<Profile>>(emptyList())
-    val profiles = rows.asStateFlow()
+    private val rows = mutableStateOf<List<Profile>>(emptyList())
+    val profiles: State<List<Profile>> = rows
     private val gridMode = MutableStateFlow(false)
     val grid = gridMode.asStateFlow()
 
@@ -59,6 +59,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         }
     }
     var ready by mutableStateOf(false)
+        private set
+    var readyMs = 0L
         private set
     var busy by mutableStateOf(false)
         private set
@@ -266,6 +268,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                 monitorIds = members.toSet()
                 rows.value = records.filter { it.slot != null }
                 for (item in rows.value) sessions.pin(Tab(item.id), item.pinned && !item.pending && !locked(item))
+                if (startup) readyMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
                 ready = true
                 revision++
                 onSaved()

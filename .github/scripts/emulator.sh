@@ -23,7 +23,7 @@ fi
 emulator -list-avds | grep -Fx sekat
 adb start-server
 emulator -avd sekat -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader -accel on -cores 2 -memory 3072 -camera-back none -camera-front none \
+  -gpu swiftshader -feature -Vulkan -accel on -cores 4 -memory 3072 -camera-back none -camera-front none \
   > "$RUNNER_TEMP/boot.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -73,6 +73,7 @@ cold_starts() {
       sleep 0.2
     done
     test -n "$timing"
+    adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+' | tail -1
     echo "$key=${timing#*=}" | tee -a "$RUNNER_TEMP/timings"
   done
 }
@@ -105,7 +106,7 @@ if [[ "$VARIANT" == benchmark ]]; then
   install_suite
   apply_profile
   exercise warmSwitches
-  grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" >> "$RUNNER_TEMP/timings"
+  grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" | tee -a "$RUNNER_TEMP/timings"
   exercise transitions
   grep 'SEKAT_METRIC' "$RUNNER_TEMP/instrumentation.txt" | tee -a "$RUNNER_TEMP/timings"
   for size in 1 3 5; do

@@ -375,6 +375,7 @@ class WebViewJourneyTest {
         ui.onNodeWithText("Profil B").assertDoesNotExist()
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         ui.onNodeWithTag("filter-Semua").performScrollTo().performClick()
+        ui.onNodeWithTag("open-search").performClick()
         ui.onNodeWithTag("search").performTextReplacement("sekat.test")
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         ui.onNodeWithText("Tim 01").performTouchInput { longClick() }
@@ -571,20 +572,26 @@ class WebViewJourneyTest {
             .map { it.split(',') }.firstOrNull {
                 it.size > 5 && it[1] == uid && it[3] == "pwi" && it[4] == "uid"
             }?.get(5)?.toDoubleOrNull()?.takeIf { it > 0 }
-        val renderers = shellOutput("ps -A -o PID,NAME").lineSequence()
+        fun rendererPids() = shellOutput("ps -A -o PID,NAME").lineSequence()
             .filter { "webview:sandboxed_process" in it }
             .mapNotNull { it.trim().substringBefore(' ').toIntOrNull() }.toSet()
-        check(renderers.isNotEmpty()) { "No isolated WebView renderer found" }
-        fun pss(pid: Int): Long {
-            val report = shellOutput("dumpsys meminfo $pid")
-            return checkNotNull(Regex("TOTAL PSS:\\s+(\\d+)").find(report)) {
-                "PSS unavailable"
-            }.groupValues[1].toLong()
+        fun pss(pid: Int) = Regex("TOTAL PSS:\\s+(\\d+)").find(shellOutput("dumpsys meminfo $pid"))
+            ?.groupValues?.get(1)?.toLong()?.takeIf { it > 0 }
+        // A spare renderer may exit between ps and meminfo. Retry the entire sample,
+        // never publish a partial sum or substitute zero for an unreadable process.
+        for (attempt in 1..5) {
+            val renderers = rendererPids()
+            val appKb = pss(android.os.Process.myPid())
+            val values = renderers.mapNotNull(::pss)
+            if (appKb != null && values.isNotEmpty() && values.size == renderers.size && renderers == rendererPids()) {
+                val rendererKb = values.sum()
+                metric("pages=$count elapsed_ms=$elapsed app_kb=$appKb renderers=${renderers.size} " +
+                    "renderer_kb=$rendererKb total_kb=${appKb + rendererKb} app_estimate_mah=${estimate ?: "NA"}")
+                return
+            }
+            SystemClock.sleep(250)
         }
-        val appKb = pss(android.os.Process.myPid())
-        val rendererKb = renderers.sumOf(::pss)
-        metric("pages=$count elapsed_ms=$elapsed app_kb=$appKb renderers=${renderers.size} " +
-            "renderer_kb=$rendererKb total_kb=${appKb + rendererKb} app_estimate_mah=${estimate ?: "NA"}")
+        error("No stable complete WebView PSS sample")
     }
 
     @Test fun restoreFifty() {

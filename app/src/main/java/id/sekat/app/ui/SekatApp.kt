@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
@@ -64,7 +67,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
     MaterialTheme(colorScheme = if (night) dark else light, typography = sekatTypography) {
         var settings by remember { mutableStateOf(false) }
         LaunchedEffect(model.appLocked) { if (model.appLocked) settings = false }
-        val rows by model.profiles.collectAsState()
+        val rows by model.profiles
         val state = rememberLazyGridState()
         val shortList = rememberScrollState()
         val filters = remember { Filters() }
@@ -81,9 +84,9 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
         BackHandler(!model.appLocked && (display != null || model.expanded != null || model.monitoring)) {
             if (display != null) model.back() else model.showMonitor(false)
         }
-        Scaffold(snackbarHost = { SnackbarHost(messages) }) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-                if ((!model.ready && model.busy) || (model.ready && rows.isEmpty() && model.profiles.value.isNotEmpty())) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                if (!model.ready && model.busy) {
                     Text(tr("Memuat profil…", "Loading profiles…"), Modifier.align(Alignment.Center))
                     return@Box
                 }
@@ -102,6 +105,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
                 if (settings) Settings(model) { settings = false }
                 if (model.chooseTab) TabDialog(model, rows.filterNot(model::locked))
                 PreviewTransition(model, display)
+                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -148,20 +152,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             GridButton(grid, model::toggleGrid)
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(filters.query, { filters.query = it; top() },
-            Modifier.fillMaxWidth().testTag("search"), singleLine = true,
-            placeholder = { Text(tr("Cari nama, grup, atau domain", "Search name, group or domain")) }, shape = RoundedCornerShape(16.dp),
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = {
-                if (filters.query.isNotEmpty()) IconButton(onClick = { filters.query = ""; top() }) {
-                    Icon(Icons.Default.Close, tr("Bersihkan pencarian", "Clear search"))
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = Color.Transparent,
-            ))
+        ProfileSearch(filters.query) { filters.query = it; top() }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GroupFilter(tr("Semua", "All"), filters.group == null && !filters.pinned, ::reset)
@@ -239,6 +230,41 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
         saved = { creating = false; editing = null; reset() })
 }
 
+@Composable
+private fun ProfileSearch(query: String, change: (String) -> Unit) {
+    var active by remember { mutableStateOf(false) }
+    val label = tr("Cari nama, grup, atau domain", "Search name, group or domain")
+    val shape = RoundedCornerShape(16.dp)
+    if (active || query.isNotEmpty()) {
+        val focus = remember { FocusRequester() }
+        OutlinedTextField(query, change,
+            Modifier.fillMaxWidth().testTag("search").focusRequester(focus)
+                .onFocusChanged { if (it.isFocused) active = true },
+            singleLine = true, placeholder = { Text(label) }, shape = shape,
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = {
+                IconButton(onClick = { change(""); active = false }) {
+                    Icon(Icons.Default.Close, tr("Bersihkan pencarian", "Clear search"))
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = Color.Transparent,
+            ))
+        if (active) LaunchedEffect(focus) { focus.requestFocus() }
+    } else {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .testTag("open-search").clickable { active = true }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null)
+            Spacer(Modifier.width(16.dp))
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 private class Filters {
     var query by mutableStateOf("")
     var group by mutableStateOf<String?>(null)
@@ -288,7 +314,7 @@ private fun ProfileCard(
     var erase by remember { mutableStateOf(false) }
 
     val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(if (model.reduced) 0 else EXPAND_MS), label = "chevron")
-    Surface(shape = cardShape, shadowElevation = 1.dp,
+    Surface(shape = cardShape,
         color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (model.reduced) 0 else EXPAND_MS)).padding(if (compact) 10.dp else 14.dp)) {
             val action = Modifier.combinedClickable(
