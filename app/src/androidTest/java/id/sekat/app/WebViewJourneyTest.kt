@@ -2,7 +2,7 @@ package id.sekat.app
 
 import android.graphics.Bitmap
 import android.os.SystemClock
-import android.webkit.WebView
+import android.webkit.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.drawToBitmap
@@ -54,14 +54,46 @@ class WebViewJourneyTest {
             check(page.tab.profileId == owner.id)
             check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             check(WebViewCompat.getProfile(page.session).name == owner.id)
-            page.session.apply {
-                stopLoading()
-                loadDataWithBaseURL("$origin/", html, "text/html", "UTF-8", null)
-            }
+            page.session
         }
-        await {
-            val page = model.screen?.page
-            page?.session === view && page.site == origin && page.painted && !page.loading
+        await { view.isAttachedToWindow }
+        val client = main { view.webViewClient }
+        main {
+            view.stopLoading()
+            // Supply only the fixture response. Forward real navigation events to Sekat.
+            view.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (request.url.toString() != "$origin/") return null
+                    return WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                        mapOf("Cache-Control" to "no-store"), html.byteInputStream())
+                }
+                override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) =
+                    client.onPageStarted(view, url, favicon)
+                override fun onPageCommitVisible(view: WebView, url: String) =
+                    client.onPageCommitVisible(view, url)
+                override fun onPageFinished(view: WebView, url: String) =
+                    client.onPageFinished(view, url)
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) =
+                    client.onReceivedError(view, request, error)
+                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) =
+                    client.doUpdateVisitedHistory(view, url, isReload)
+            }
+            model.navigate("$origin/")
+        }
+        try {
+            await {
+                val page = model.screen?.page
+                page?.session === view && page.site == origin && page.painted && !page.loading
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            val state = main {
+                val page = model.screen?.page
+                "attached=${view.isAttachedToWindow} target=${view.url == "$origin/"} " +
+                    "loading=${page?.loading} failed=${page?.failed} painted=${page?.painted}"
+            }
+            error("Fixture navigation timeout: $state")
+        } finally {
+            main { view.webViewClient = client }
         }
         check(js(view, "location.origin === '$origin' && typeof checkStorage === 'function'") == "true")
         return view
