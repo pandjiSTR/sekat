@@ -2,7 +2,7 @@
 
 - **Pembaruan terakhir** — 28 Desember 2026
 - **Tahap saat ini** — Fase 1 dimulai atas arahan pengguna. Tujuh tahap emulator dan build lulus pada dcc6674. Uji HP Fase 0 tetap terbuka.
-- **Langkah berikutnya** — Verifikasi 50 profil melalui CI dan lengkapi bukti manual di HP.
+- **Langkah berikutnya** — Verifikasi migrasi Room melalui CI dan lengkapi bukti manual di HP.
 
 ## Cara memperbarui
 
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 20 tes JVM, lint, APK WebView dan tiga tahap emulator lulus pada 4765258. HP belum diuji. | Uji dua akun di origin yang sama. |
+| CI dan HP | 23 tes JVM, lint, APK WebView dan sembilan tahap emulator lulus pada 75c0223. HP belum diuji. | Uji dua akun di origin yang sama. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -64,7 +64,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 - [ ] 1A — Metadata, preferensi, grup, cari, filter, pin, multi-select, daftar/grid dan posisi gulir.
 - [ ] 1B — Buat/edit, pembuatan massal, validasi dan avatar konsisten setelah simpan, batal serta restart.
 - [ ] 1C — Browser hybrid, identitas aktif, popup, Back, draf dan pemulihan.
-- [ ] Verifikasi 50 profil tersimpan tanpa membuat 50 renderer dan tanpa pertukaran konteks.
+- [x] Verifikasi 50 profil tersimpan tanpa tab aktif saat startup pada 75c0223. Setelah membuka satu profil hanya satu tab aktif.
+- [ ] Uji silang konteks untuk semua 50 profil dan uji di HP.
 
 ### Fase 2 · Pemantauan
 
@@ -85,6 +86,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `75c02237617f5bb551447c44d96d00d6352502f0` / sama | [Emulator 52143683100](https://github.com/pandjiSTR/sekat/actions/runs/52143683100) · [Android 52143683090](https://github.com/pandjiSTR/sekat/actions/runs/52143683090) | Kedua workflow lulus. 23 tes JVM dan sembilan tahap emulator termasuk createBatch dan restoreFifty. [Dashboard](https://github.com/pandjiSTR/sekat/actions/runs/52143683100/artifacts/17988734580) ditinjau. Tambah verifikasi migrasi Room versi lama secara terpisah. |
 | 28 Des 2026 · Emulator | `dcc6674a77d99d964983f675f308826069dcf086` / sama | [Emulator 52142456112](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) · [Android 52142455993](https://github.com/pandjiSTR/sekat/actions/runs/52142455993) | Android dan tujuh tahap emulator lulus. SHA checkout dan artifact cocok. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52142456112/artifacts/17989885091). Isolasi service worker A/B, izin lokasi dua arah dan pencabutan OS lulus pada API 36, WebView 133.0.6943.137. |
 | 28 Des 2026 · Emulator | `4276c1b3948a76c8b3037e349cc5699066420093` / sama | [Emulator 52141704745](https://github.com/pandjiSTR/sekat/actions/runs/52141704745) · [Android 52141704777](https://github.com/pandjiSTR/sekat/actions/runs/52141704777) | Android, serviceWorkers dan locationRevoked lulus. Kedua permintaan lokasi yang disetujui timeout saat hanya memakai GPS. Gunakan penyedia network dan fused sintetis pada AVD tanpa jaringan. |
 | 28 Des 2026 · Emulator | `bb8ae32b3cfdcc88a38fc70d3c6b39d365f9f273` / sama | [Emulator 52141381203](https://github.com/pandjiSTR/sekat/actions/runs/52141381203) · [Android 52141381234](https://github.com/pandjiSTR/sekat/actions/runs/52141381234) | Build Android lulus. Kompilasi androidTest gagal karena pengendali per profil meminta ServiceWorkerClient platform. Ganti tipe klien pengujian. |

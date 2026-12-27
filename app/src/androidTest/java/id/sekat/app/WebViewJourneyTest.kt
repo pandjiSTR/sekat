@@ -1,5 +1,6 @@
 package id.sekat.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.webkit.*
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.drawToBitmap
 import androidx.lifecycle.ViewModelProvider
+import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
@@ -17,6 +19,10 @@ import coil3.request.allowHardware
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
 import id.sekat.app.data.ProfileDraft
+import id.sekat.app.data.ProfileDatabase
+import id.sekat.app.data.PROFILE_MIGRATION
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -310,6 +316,40 @@ class WebViewJourneyTest {
         storage(main { checkNotNull(model.screen).page.session }, "B")
     }
 
+    @Test fun migrateProfileMetadata() {
+        val context = ui.activity.applicationContext
+        val name = "migration-${UUID.randomUUID()}.db"
+        val active = Profile(UUID.randomUUID().toString(), 0, "Satu", "astronaut")
+        val blocked = Profile(UUID.randomUUID().toString(), 1, "Dua", "glasses", pending = true)
+        // Create only a private copy of the v1 metadata schema. Never touch browser data.
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE Profile (id TEXT NOT NULL PRIMARY KEY, slot INTEGER, " +
+                "name TEXT NOT NULL, avatarKey TEXT NOT NULL, pending INTEGER NOT NULL)")
+            db.execSQL("CREATE UNIQUE INDEX index_Profile_slot ON Profile (slot)")
+            for (item in listOf(active, blocked)) {
+                db.execSQL("INSERT INTO Profile VALUES (?,?,?,?,?)",
+                    arrayOf(item.id, item.slot, item.name, item.avatarKey, if (item.pending) 1 else 0))
+            }
+            db.version = 1
+        }
+        val db = Room.databaseBuilder(context, ProfileDatabase::class.java, name)
+            .addMigrations(PROFILE_MIGRATION).build()
+        try {
+            runBlocking {
+                val dao = db.profiles()
+                check(dao.initialize(emptyList()) == listOf(active, blocked))
+                dao.discard(blocked)
+                val pending = active.markPending()
+                dao.update(pending)
+                dao.discard(pending)
+                check(dao.initialize(listOf(active)).isEmpty())
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun createBatch() {
         check(model.profiles.value.size == 2)
         icon("Tambah profil")
@@ -322,6 +362,10 @@ class WebViewJourneyTest {
         text("Buat 48 profil")
         await { !model.busy && model.profiles.value.size == 50 }
         check(model.profiles.value.map { it.id }.toSet().size == 50)
+        ui.onNodeWithTag("filter-Kerja").performScrollTo().performClick()
+        ui.onNodeWithText("Profil B").assertDoesNotExist()
+        ui.onNodeWithText("Tim 01").assertIsDisplayed()
+        ui.onNodeWithTag("filter-Semua").performScrollTo().performClick()
         ui.onNodeWithTag("search").performTextReplacement("sekat.test")
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         text("Pilih semua")
@@ -349,6 +393,7 @@ class WebViewJourneyTest {
         check(model.profiles.value == all && main { model.openTabs.isEmpty() })
         text("Tim 48")
         await { model.screen?.page?.tab?.profileId == profile(49).id }
+        await { model.screen?.page?.session?.url == "https://sekat.test/start" }
         icon("Kembali ke profil")
         ui.onNodeWithText("Tim 48").assertIsDisplayed()
         check(main { model.openTabs.size == 1 })

@@ -84,7 +84,7 @@ fun SekatApp(model: BrowserModel) {
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 if (display != null && display.fullscreen && profile != null) {
                     Browser(model, display, profile, rows)
-                    SiteDialogs(model.requests, profile.name)
+                    SiteDialogs(model.requests, profile.identity())
                 } else {
                     Dashboard(model, rows, state, filters)
                 }
@@ -162,13 +162,13 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             ))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(filters.group == null && !filters.pinned, { reset() }, { Text("Semua") })
-            FilterChip(filters.pinned, { filters.pinned = !filters.pinned; top() }, { Text("Disematkan") })
+            GroupFilter("Semua", filters.group == null && !filters.pinned, ::reset)
+            GroupFilter("Disematkan", filters.pinned) { filters.pinned = !filters.pinned; top() }
             rows.map { it.groupName }.distinct().filter { it.isNotEmpty() }.forEach { group ->
-                FilterChip(filters.group == group, {
+                GroupFilter(group, filters.group == group) {
                     filters.group = group.takeUnless { it == filters.group }
                     top()
-                }, { Text(group) })
+                }
             }
         }
         if (!model.supported) Text("Perbarui Android System WebView untuk menggunakan profil terpisah.",
@@ -232,6 +232,22 @@ private class Filters {
     var query by mutableStateOf("")
     var group by mutableStateOf<String?>(null)
     var pinned by mutableStateOf(false)
+}
+
+private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $groupName"
+
+@Composable
+private fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
+    FilterChip(
+        selected = selected, onClick = choose, label = { Text(label) },
+        modifier = Modifier.testTag("filter-$label"),
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+            selectedLabelColor = MaterialTheme.colorScheme.surface,
+        ),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -333,7 +349,7 @@ private fun ProfileCard(
 
     if (erase) AlertDialog(
         onDismissRequest = { erase = false },
-        title = { Text("Hapus data ${profile.name}?") },
+        title = { Text("Hapus data ${profile.identity()}?") },
         text = { Text("Semua tab profil ini akan ditutup. Data situs WebView profil ini akan dihapus dan profil lama tidak dapat dibuka lagi.") },
         confirmButton = {
             TextButton(onClick = { erase = false; model.erase(profile) }) { Text("Hapus data") }
