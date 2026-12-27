@@ -9,7 +9,6 @@ import androidx.core.view.drawToBitmap
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.ProfileStore
-import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import coil3.ImageLoader
@@ -71,7 +70,7 @@ class WebViewJourneyTest {
             check(WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE))
             check(WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST))
             WebViewCompat.getProfile(page.session).serviceWorkerController.setServiceWorkerClient(
-                object : ServiceWorkerClientCompat() {
+                object : ServiceWorkerClient() {
                     override fun shouldInterceptRequest(request: WebResourceRequest) = workerResponse(request)
                 }
             )
