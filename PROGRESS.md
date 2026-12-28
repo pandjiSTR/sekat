@@ -1,7 +1,7 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 28 Desember 2026
-- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Android dan kedua benchmark lulus di `16d69ad`. Ukuran tombol saat teks 200% gagal pada AVD debug. Perbaikan menunggu verifikasi pada SHA berikutnya. Target p95 startup belum konsisten.
+- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Android, 14 skenario AVD dan kedua benchmark lulus di `1ddab81`. Target p95 startup tercapai dengan profil ART di SwiftShader. Perpindahan hangat memenuhi target pada kedua renderer.
 - **Langkah berikutnya** — Rekam trace di HP kelas menengah untuk memisahkan biaya compositor dan rendering aplikasi. Startup instalasi biasa, startup ANGLE dan kelancaran frame masih perlu diperbaiki. Lihat [BETA.md](BETA.md).
 
 ## Cara memperbarui
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 28 tes JVM, lint, build debug dan release serta 12 tahap emulator lulus pada 1e902e9. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
+| CI dan HP | 28 tes JVM, lint, build debug dan release serta 14 tahap emulator lulus pada 1ddab81. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -77,6 +77,8 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ### Fase 3 · Beta publik
 
+- [x] AVD 1ddab81 — Pembuatan ulang Activity mempertahankan WebView dan dokumen aktif serta kunci A. Verifikasi teks 200%, tiga tombol minimal 48 dp, gulir, pengaturan dan tinjau large-text.png.
+
 - [x] Tinjau tangkapan layar Profil dan Monitor tanpa merek di kiri atas. Cocokkan build, pengukuran dengan dua renderer dan usia frame pada 1e902e9.
 - [ ] Verifikasi konsistensi startup di bawah 1500 ms pada instalasi biasa dan kelancaran animasi di perangkat fisik.
 
@@ -94,6 +96,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `1ddab81c7191392065017c9e2da6dbbad685a381` / sama | [Emulator 52330525374](https://github.com/pandjiSTR/sekat/actions/runs/52330525374) · [Android 52330525371](https://github.com/pandjiSTR/sekat/actions/runs/52330525371) | 28 tes, lint 0 galat dan 11 peringatan, debug, release, 14 tahap AVD dan dua benchmark lulus. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52330525371/artifacts/18063188874). SwiftShader biasa 1482/1787 ms, ART 1111/1198 ms, hangat 125,5/169 ms. ANGLE biasa 1778,5/3144 ms, ART 1923/2629 ms, hangat 263/299 ms. |
 | 28 Des 2026 · Emulator | `2a2fc4fc0fd96b0b29342bace9123c2ea327389c` / sama | [Emulator 52323166766](https://github.com/pandjiSTR/sekat/actions/runs/52323166766) · [Android 52323166773](https://github.com/pandjiSTR/sekat/actions/runs/52323166773) | Android lulus, 28 tes dan 0 galat lint. SwiftShader biasa 1422/2045 ms, ART 1239/1497 ms, hangat 131/186 ms. Debug dan ANGLE terhenti sebelum hasil instrumentasi pertama sampai batas job. Pulihkan pre-draw terdahulu dan batasi setiap tes. |
 | 28 Des 2026 · Emulator | `16d69ad70527fdb03c1673c87bd65d47bc8e6a2e` / sama | [Emulator 52320525930](https://github.com/pandjiSTR/sekat/actions/runs/52320525930) · [Android 52320525951](https://github.com/pandjiSTR/sekat/actions/runs/52320525951) | Android dan kedua benchmark lulus, 13 tahap fungsional lulus termasuk recreateActiveBrowser. Pada skala font 2,0 tombol Pengaturan terukur <48 dp. Dua inti AVD. SwiftShader biasa 1434,5/1970 ms ART 1369/1866 ms hangat 157/239 ms. ANGLE biasa 1662,5/2266 ms ART 1522,5/2050 ms hangat 203/271 ms. Frame fullscreen terlambat 79/103 dan 74/74. Pembanding satu View 73/167 dan 92/103. |
 | 28 Des 2026 · Emulator | `d768f6495a4ced802b2b3845ba82b142dfcc4921` / sama | [Emulator 52318188042](https://github.com/pandjiSTR/sekat/actions/runs/52318188042) · [Android 52318191355](https://github.com/pandjiSTR/sekat/actions/runs/52318191355) | Semua job lulus. SwiftShader startup biasa 1499,5/1814 ms, ART 1135,5/1202 ms, hangat 159/190 ms. ANGLE 2404,5/4165 ms, 1928/2784 ms dan 256/278 ms. Pembanding satu View terlambat 88/162 dan 64/69 frame. AVD 4 inti, API 36, 1080×2400, WebView 133.0.6943.137. |

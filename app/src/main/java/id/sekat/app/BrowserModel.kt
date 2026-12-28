@@ -556,7 +556,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                             System.currentTimeMillis(), SystemClock.elapsedRealtime(),
                         )
                         if (valid() && frames.publish(frame, sessions)) {
-                              bitmap.prepareToDraw()
+                            bitmap.prepareToDraw()
                             revision++
                         }
                     } catch (_: RuntimeException) {

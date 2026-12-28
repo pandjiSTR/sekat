@@ -5,8 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import id.sekat.app.MainActivity
 import id.sekat.app.tr
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -32,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -280,6 +281,12 @@ private class Filters {
 
 private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $groupName"
 
+private class PreviewMotion(open: Boolean) {
+    var fraction by mutableFloatStateOf(if (open) 1f else 0f)
+    val visible by derivedStateOf { fraction > 0f }
+    var measuredHeight = 0
+}
+
 @Composable
 internal fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -321,10 +328,10 @@ private fun ProfileCard(
     var menu by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf(false) }
 
-    val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(if (model.reduced) 0 else EXPAND_MS), label = "chevron")
+    val motion = remember(tab) { PreviewMotion(expanded) }
     Surface(shape = cardShape,
         color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().animateContentSize(tween(if (model.reduced) 0 else EXPAND_MS)).padding(if (compact) 10.dp else 14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 10.dp else 14.dp)) {
             val action = Modifier.combinedClickable(
                 enabled = available, onClickLabel = if (choosing) tr("Pilih profil", "Select profile") else tr("Buka profil", "Open profile"),
                 onLongClickLabel = tr("Pilih beberapa profil", "Select multiple profiles"), onLongClick = toggle,
@@ -354,7 +361,7 @@ private fun ProfileCard(
                         else tr("Lihat pratinjau ${profile.name}", "Preview ${profile.name}")
                     IconAction(previewLabel, { model.togglePreview(profile.id) }, available) {
                         Icon(Icons.Default.KeyboardArrowDown, null,
-                            Modifier.graphicsLayer { rotationZ = angle })
+                            Modifier.graphicsLayer { rotationZ = 180f * motion.fraction })
                     }
                     Box {
                         IconAction(tr("Menu ${profile.name}", "Menu ${profile.name}"), { menu = true }, available) {
@@ -405,16 +412,38 @@ private fun ProfileCard(
                     Text(tr("Profil diblokir sampai penghapusan WebView berhasil.", "Profile blocked until WebView deletion succeeds."))
                     TextButton(onClick = model::retryCleanup, enabled = model.supported && !model.busy) { Text(tr("Coba hapus lagi", "Retry deletion")) }
                 }
-            } else if (expanded) {
-                Spacer(Modifier.height(12.dp))
-                Preview(model, tab, Modifier.fillMaxWidth().height(300.dp).clip(previewShape))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (model.screen?.ticket?.tab == tab) {
-                        TextButton(onClick = { model.release(tab) }) { Text(tr("Lepas sesi", "Release session")) }
-                    } else {
-                        TextButton(onClick = { model.open(tab, false) }) { Text(tr("Muat", "Load")) }
+            } else if (expanded || motion.visible) {
+                val reduced = model.reduced
+                LaunchedEffect(motion, expanded, reduced) {
+                    val end = if (expanded) 1f else 0f
+                    if (reduced) motion.fraction = end
+                    else if (motion.fraction != end) {
+                        animate(motion.fraction, end, animationSpec = tween(EXPAND_MS)) { value, _ ->
+                            motion.fraction = value
+                        }
                     }
-                    TextButton(onClick = { model.open(tab) }) { Text(tr("Layar penuh", "Full screen")) }
+                }
+                // Only measure the preview area during motion. On collapse keep its height,
+                // never the protected pixels, input targets or WebView.
+                Column(Modifier.fillMaxWidth().clipToBounds().layout { measurable, constraints ->
+                    val child = measurable.measure(constraints)
+                    if (expanded) motion.measuredHeight = child.height
+                    val height = (motion.measuredHeight * motion.fraction).toInt()
+                        .coerceIn(constraints.minHeight, constraints.maxHeight)
+                    layout(child.width, height) { if (expanded) child.place(0, 0) }
+                }) {
+                    if (expanded) {
+                        Spacer(Modifier.height(12.dp))
+                        Preview(model, tab, Modifier.fillMaxWidth().height(300.dp).clip(previewShape))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            if (model.screen?.ticket?.tab == tab) {
+                                TextButton(onClick = { model.release(tab) }) { Text(tr("Lepas sesi", "Release session")) }
+                            } else {
+                                TextButton(onClick = { model.open(tab, false) }) { Text(tr("Muat", "Load")) }
+                            }
+                            TextButton(onClick = { model.open(tab) }) { Text(tr("Layar penuh", "Full screen")) }
+                        }
+                    }
                 }
             }
         }

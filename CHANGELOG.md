@@ -11,6 +11,7 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 - Animasikan pratinjau fullscreen dengan ImageView. Uji pembuatan ulang Activity tanpa navigasi ulang dan verifikasi akses dashboard dengan teks 200%.
 - Perbesar area interaktif ikon dashboard menjadi minimal 48 dp. Baca preferensi bersamaan dengan metadata sekali saat proses dimulai. Siapkan juga bitmap dari fullscreen sebelum transisi kembali.
 - Batasi waktu peluncuran dan setiap skenario instrumentasi agar CI melaporkan tahap yang terhenti.
+- Gunakan satu animasi untuk membuka kartu dan memutar panah. Laporkan selisih waktu tiap tahap startup pada sampel p95 di GitHub Actions.
 
 ### 28 Desember 2026 · Optimasi tampilan
 

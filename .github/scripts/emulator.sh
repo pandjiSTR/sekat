@@ -85,8 +85,9 @@ cold_starts() {
       report "- FAIL · $key $launch/10 · missing dashboard frame"
       return 1
     fi
-    adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+' | tail -1
-    echo "$key=${timing#*=}" | tee -a "$RUNNER_TEMP/timings"
+    local stages
+    stages=$(adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+' | tail -1)
+    echo "$key=${timing#*=} $stages" | tee -a "$RUNNER_TEMP/timings"
   done
 }
 exercise() {

@@ -34,6 +34,17 @@ AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. 
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
 
+## Hasil optimasi 28 Desember 2026 · 1ddab81
+
+[Android](https://github.com/pandjiSTR/sekat/actions/runs/52330525371) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52330525374) lulus. Dua inti AVD dan empat inti host. Pengaturan, tambah profil dan tampilan daftar memenuhi 48 dp pada teks 200%. Tangkapan layar menunjukkan judul Profil, 50 profil dan avatar. Status panjang di kisi memakai elipsis. Uji pemulihan Activity memeriksa identitas WebView, dokumen, penyimpanan dan kunci profil lain.
+
+| Renderer | Biasa median / p95 ms | ART median / p95 ms | Hangat median / p95 ms | Terlambat ekspansi | Fullscreen | Satu View |
+|---|---:|---:|---:|---:|---:|---:|
+| SwiftShader | 1482 / 1787 | 1111 / 1198 | 125,5 / 169 | 107/127 | 100/132 | 64/175 |
+| ANGLE SwiftShader | 1778,5 / 3144 | 1923 / 2629 | 263 / 299 | 74/74 | 58/58 | 65/75 |
+
+Pada sampel startup biasa ANGLE terlama, proses membutuhkan 1866 ms hingga inisialisasi Activity, 2793 ms hingga data siap dan 2894 ms hingga komposisi. Target 1500 ms sudah terlewat sebelum dashboard disusun. GPU pembanding satu View memakai rata-rata 46,3 ms di ANGLE. Perlu pengukuran fisik untuk memisahkan biaya host dari aplikasi.
+
 ## Hasil optimasi 28 Desember 2026 · 1e902e9
 
 [Android](https://github.com/pandjiSTR/sekat/actions/runs/52298733855) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52298733955) lulus. SHA cocok pada kelima artifact. Build debug dan release, 28 tes JVM, lint (0 galat, 11 peringatan), 12 skenario fungsional dan kedua benchmark berhasil. Tangkapan layar Profil dan Monitor memperlihatkan judul menggantikan logo dan tulisan di kiri atas.

@@ -151,6 +151,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Uji gambar sementara fullscreen dengan properti ImageView. Batalkan saat pemilik berubah, kosongkan drawable saat dilepas dan pertahankan gerak instan untuk preferensi pengurangan gerak. Baca metadata awal sekali dari koneksi Room bersama, tetap verifikasi kunci terkini sebelum menampilkan akun. Setelah kontrol ANGLE d768f64 terlambat 64 dari 69 frame, uji dua inti virtual agar renderer software memiliki lebih banyak waktu CPU host. Pertahankan resolusi dan animasi, serta catat pembanding sendiri. Pengujian berikutnya mencakup pembuatan ulang Activity dan teks 200% di AVD.
 
+## D24 · Ekspansi kartu dan waktu awal proses
+
+28 Desember 2026. Gunakan satu nilai animasi 280 ms untuk ketinggian area pratinjau dan rotasi panah. Saat kartu ditutup, lepaskan konten segera dan simpan tinggi terakhir selama animasi. Setelah [pengujian 1ddab81](https://github.com/pandjiSTR/sekat/actions/runs/52330525374), tampilkan rincian satu sampel p95 per instalasi, termasuk waktu sebelum Activity. Pertahankan sepuluh sampel, awal proses, batas waktu PRD dan pembanding grafis. Pisahkan keberhasilan menjalankan tes dari pencapaian target waktu.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.
