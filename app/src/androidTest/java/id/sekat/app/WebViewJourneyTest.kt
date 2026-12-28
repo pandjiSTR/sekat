@@ -623,6 +623,45 @@ class WebViewJourneyTest {
         check(main { model.openTabs.size == 1 })
     }
 
+    @Test fun recreateActiveBrowser() {
+        val owner = profile(1)
+        val view = load(owner)
+        check(js(view, "window.survivedRecreation = true") == "true")
+        val before = main { ui.activity }
+        ui.activityRule.scenario.recreate()
+        ui.activityRule.scenario.onActivity { current ->
+            check(before !== current)
+            check(ViewModelProvider(current)[BrowserModel::class.java] === model)
+            check(current.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+        }
+        await { model.screen?.page?.session === view && view.isAttachedToWindow }
+        check(js(view, "window.survivedRecreation === true") == "true")
+        check(main { model.locked(profile(0)) && model.openTabs == listOf(Tab(owner.id)) })
+        storage(view, "B")
+        icon("Kembali ke profil")
+        ui.onNodeWithText(owner.name).assertIsDisplayed()
+    }
+
+    @Test fun largeTextDashboard() {
+        check(main { ui.activity.resources.configuration.fontScale >= 1.99f })
+        check(model.profiles.value.size == 50)
+        val minimum = main { 48f * ui.activity.resources.displayMetrics.density }
+        for (label in listOf("Pengaturan", "Tambah profil", "Tampilan daftar")) {
+            val control = ui.onNodeWithContentDescription(label).assertIsDisplayed().assertHasClickAction()
+            val bounds = control.fetchSemanticsNode().boundsInWindow
+            check(bounds.width >= minimum - 1 && bounds.height >= minimum - 1) { "Small target: $label" }
+        }
+        ui.onNodeWithText("Tim 01").assertIsDisplayed()
+        ui.onNodeWithTag("open-search").assertIsDisplayed().assertHasClickAction()
+        ui.waitForIdle()
+        save("large-text", main { ui.activity.window.decorView.drawToBitmap() })
+        ui.onNodeWithTag("profiles").performScrollToIndex(47)
+        ui.onNodeWithText("Tim 48").assertIsDisplayed()
+        icon("Pengaturan")
+        ui.onNodeWithContentDescription("Tutup").assertIsDisplayed().performClick()
+        check(main { model.openTabs.isEmpty() && model.locked(profile(0)) })
+    }
+
     @Test fun replaceAndVerify() {
         val old = profile(0)
         check(old.pending)

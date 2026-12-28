@@ -5,14 +5,17 @@ import androidx.room.Room
 import id.sekat.app.data.MONITOR_MIGRATION
 import id.sekat.app.data.PROFILE_MIGRATION
 import id.sekat.app.data.ProfileDatabase
+import id.sekat.app.data.Profile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 /** The store lives as long as the process. No Activity, WebView or unlocked state is retained. */
 class SekatApplication : Application() {
+    private var firstRead: Deferred<Pair<List<Profile>, List<String>>?>? = null
     internal val database by lazy {
         Room.databaseBuilder(this, ProfileDatabase::class.java, DATABASE)
             .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
@@ -22,16 +25,24 @@ class SekatApplication : Application() {
         super.onCreate()
         if (getProcessName() != packageName) return
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        // Warm only the shared stores. The ViewModel still checks current lock and deletion state.
-        // A receiver-only process must not seed profiles, navigate, or create a new database.
-        scope.launch {
-            runCatching { preferences.data.first() }
+        // Existing metadata can load before the first Activity. Never seed from a receiver.
+        firstRead = scope.async {
+            if (getDatabasePath(DATABASE).exists()) existingProfiles() else null
         }
-        scope.launch {
-            runCatching {
-                if (getDatabasePath(DATABASE).exists()) database.profiles().initialized()
-            }
-        }
+    }
+
+    // Called on main before any model mutation. Consume at most once, including on failure.
+    internal suspend fun takeInitialProfiles(): Pair<List<Profile>, List<String>>? {
+        val pending = firstRead
+        firstRead = null
+        return if (pending != null) pending.await() else withContext(Dispatchers.IO) { existingProfiles() }
+    }
+
+    private suspend fun existingProfiles(): Pair<List<Profile>, List<String>>? {
+        val dao = database.profiles()
+        val rows = dao.all()
+        if (rows.isEmpty() && !dao.initialized()) return null
+        return rows to dao.monitored()
     }
 
     private companion object {

@@ -28,6 +28,12 @@ Bandingkan dua instalasi bersih dari varian startup dengan R8. Ukur masing-masin
 
 Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 6. Pertahankan skala animasi 1 dan periode tenang 30 detik setelah boot. Catat nama renderer GLES aktual dari SurfaceFlinger, resolusi dan densitas. Bandingkan SwiftShader dengan SwiftShader melalui ANGLE pada SHA yang sama, termasuk semua sampel pertama. Permintaan Lavapipe pada f87869a ternyata menghasilkan ANGLE SwiftShader, sehingga gunakan mode swangle secara eksplisit. Angka dari runner berbeda dapat dipengaruhi beban host. Durasi UI menggabungkan animasi, pengukuran, tata letak dan draw. Waktu GPU dan swap dapat tumpang tindih dengan tahap lain. Ukur setiap tahap secara terpisah.
 
+## Pengukuran lanjutan setelah d768f64
+
+AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. Catat jumlah inti host, renderer aktual, waktu Activity, data dan komposisi sebelum commit frame dashboard. Setelah sepuluh ekspansi dan sepuluh pembukaan fullscreen, ukur sepuluh pergerakan satu kotak Android dalam jendela yang sama. Laporkan durasi dan keterlambatan asli tanpa mengurangi hasil dengan biaya pembanding.
+
+Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
+
 ## Hasil optimasi 28 Desember 2026 · 1e902e9
 
 [Android](https://github.com/pandjiSTR/sekat/actions/runs/52298733855) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52298733955) lulus. SHA cocok pada kelima artifact. Build debug dan release, 28 tes JVM, lint (0 galat, 11 peringatan), 12 skenario fungsional dan kedua benchmark berhasil. Tangkapan layar Profil dan Monitor memperlihatkan judul menggantikan logo dan tulisan di kiri atas.

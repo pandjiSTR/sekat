@@ -147,6 +147,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Buka penyimpanan preferensi dan siapkan koneksi Room yang sudah ada saat proses aplikasi mulai. Hanya model layar yang memeriksa ulang data aktual, status kunci dan jurnal penghapusan sebelum interaksi. Tidak ada WebView atau autentikasi dalam Application. Pertahankan resolusi, skala animasi, jumlah sampel dan pengukuran dari awal proses hingga commit dashboard. Setelah pengujian transisi, ukur animasi satu View dalam jendela yang sama untuk membedakan beban renderer emulator dari beban aplikasi. Angka pembanding dilaporkan terpisah.
 
+## D23 · Animasi dan pemeriksaan pra-beta
+
+28 Desember 2026. Uji gambar sementara fullscreen dengan properti ImageView. Batalkan saat pemilik berubah, kosongkan drawable saat dilepas dan pertahankan gerak instan untuk preferensi pengurangan gerak. Baca metadata awal sekali dari koneksi Room bersama, tetap verifikasi kunci terkini sebelum menampilkan akun. Setelah kontrol ANGLE d768f64 terlambat 64 dari 69 frame, uji dua inti virtual agar renderer software memiliki lebih banyak waktu CPU host. Pertahankan resolusi dan animasi, serta catat pembanding sendiri. Pengujian berikutnya mencakup pembuatan ulang Activity dan teks 200% di AVD.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

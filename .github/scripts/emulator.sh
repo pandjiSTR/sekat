@@ -23,7 +23,7 @@ fi
 emulator -list-avds | grep -Fx sekat
 adb start-server
 emulator -avd sekat -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu "$EMULATOR_GPU" -feature -Vulkan -accel on -cores 4 -memory 3072 -camera-back none -camera-front none \
+  -gpu "$EMULATOR_GPU" -feature -Vulkan -accel on -cores 2 -memory 3072 -camera-back none -camera-front none \
   > "$RUNNER_TEMP/boot.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -47,6 +47,7 @@ adb shell svc wifi disable
 adb shell svc data disable
 provider=$(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')
 report "- $provider"
+report "- CPU host $(nproc) · AVD $(adb shell nproc) · RAM 3072 MiB"
 report "- $(adb shell wm size) · $(adb shell wm density)"
 report "- $(adb shell dumpsys SurfaceFlinger | grep 'GLES:' | head -1 || true)"
 package=id.sekat.app
@@ -168,6 +169,12 @@ exercise monitorJourney
 adb exec-out run-as "$package" cat cache/monitor.png > evidence/monitor.png
 file evidence/monitor.png | grep -q 'PNG image data'
 exercise appearanceAndPrivacy
+exercise recreateActiveBrowser
 exercise createBatch
 exercise restoreFifty
-report "- Twelve instrumentation runs passed on the same installation."
+adb shell am force-stop "$package"
+adb shell settings put system font_scale 2.0
+exercise largeTextDashboard
+adb exec-out run-as "$package" cat cache/large-text.png > evidence/large-text.png
+file evidence/large-text.png | grep -q 'PNG image data'
+report "- Fourteen instrumentation runs passed on the same installation."

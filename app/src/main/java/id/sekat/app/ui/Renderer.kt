@@ -5,11 +5,8 @@ import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import android.widget.ImageView
+import androidx.core.view.doOnLayout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -35,7 +32,7 @@ import id.sekat.app.Display
 import id.sekat.app.browser.Tab
 import kotlinx.coroutines.delay
 import id.sekat.app.browser.WebPage
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalView
 
 private class PageHost @JvmOverloads constructor(context: Context, private val interactive: Boolean = false) : FrameLayout(context) {
     init {
@@ -146,28 +143,60 @@ fun PreviewTransition(model: BrowserModel, display: Display?) {
     val frame = model.snapshot(tab)
     val usable = frame != null && !model.reduced && !start.isEmpty &&
         (if (forward) display?.ticket?.tab == tab else model.preview(tab) != null || tab in model.previewBounds)
-    val progress = remember(tab, forward) { Animatable(if (forward) 0f else 1f) }
-    LaunchedEffect(tab, forward, usable) {
-        if (usable) progress.animateTo(if (forward) 1f else 0f, tween(350))
+    fun finish() {
         finished = true
-        if (!forward) model.transitionFrom = null
+        if (!forward && model.transitionFrom?.first == tab) model.transitionFrom = null
     }
-    if (!usable || frame == null) return
-    var container by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    Image(frame.pixels.asImageBitmap(), null, contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize().onPlaced { container = it.boundsInRoot() }.graphicsLayer {
-            val end = container
-            if (end.isEmpty) {
-                alpha = 0f
-                return@graphicsLayer
-            }
-            val t = progress.value
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-            transformOrigin = TransformOrigin(0f, 0f)
-            scaleX = t + (1f - t) * start.width / end.width
-            scaleY = t + (1f - t) * start.height / end.height
-            translationX = (start.left - end.left) * (1f - t)
-            translationY = (start.top - end.top) * (1f - t)
-            alpha = ((1f - t) * 4f).coerceIn(0f, 1f)
-        })
+    if (!usable || frame == null) {
+        SideEffect { finish() }
+        return
+    }
+    val root = LocalView.current
+    // Only transform the already prepared image. The page and the list stay out of the animation loop.
+    key(tab, forward, frame.ticket) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                ImageView(context).apply {
+                    isSaveFromParentEnabled = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageBitmap(frame.pixels)
+                    pivotX = 0f
+                    pivotY = 0f
+                    alpha = 0f
+                    doOnLayout {
+                        if (width == 0 || height == 0) {
+                            finish()
+                            return@doOnLayout
+                        }
+                        val origin = IntArray(2)
+                        val host = IntArray(2)
+                        root.getLocationInWindow(origin)
+                        getLocationInWindow(host)
+                        val dx = start.left + origin[0] - host[0]
+                        val dy = start.top + origin[1] - host[1]
+                        val sx = start.width / width
+                        val sy = start.height / height
+                        if (forward) {
+                            translationX = dx
+                            translationY = dy
+                            scaleX = sx
+                            scaleY = sy
+                            alpha = 1f
+                        }
+                        animate().translationX(if (forward) 0f else dx).translationY(if (forward) 0f else dy)
+                            .scaleX(if (forward) 1f else sx).scaleY(if (forward) 1f else sy)
+                            .alpha(if (forward) 0f else 1f).setDuration(350L)
+                            .withEndAction { finish() }.start()
+                    }
+                }
+            },
+            onReset = null,
+            onRelease = {
+                it.animate().cancel()
+                it.setImageDrawable(null)
+            },
+        )
+    }
 }

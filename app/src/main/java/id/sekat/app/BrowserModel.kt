@@ -23,14 +23,15 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
 
-internal val Context.preferences by preferencesDataStore("profile_display")
+private val Context.preferences by preferencesDataStore("profile_display")
 private val lockKey = booleanPreferencesKey("protect_application")
 private val gridKey = booleanPreferencesKey("grid")
 
 data class Display(val ticket: Ticket, val page: WebPage, val fullscreen: Boolean)
 
 class BrowserModel(private val app: Application) : AndroidViewModel(app), ComponentCallbacks2 {
-    private val dao get() = (app as SekatApplication).database.profiles()
+    private val stores get() = app as SekatApplication
+    private val dao get() = stores.database.profiles()
     private val engine = BrowserEngine()
     private val capabilities = viewModelScope.async(Dispatchers.Default, start = CoroutineStart.LAZY) { engine.supported }
     var engineSupport by mutableStateOf<Boolean?>(null)
@@ -295,13 +296,15 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     fun start() = write(startup = true) {}
 
     private suspend fun initialize() = coroutineScope {
-        val data = async(Dispatchers.IO) { initialRows() to dao.monitored() }
-        val prefs = withContext(Dispatchers.IO) { app.preferences.data.first() }
+        val settings = async(Dispatchers.IO) { app.preferences.data.first() }
+        val loaded = stores.takeInitialProfiles() ?: withContext(Dispatchers.IO) {
+            initialRows() to dao.monitored()
+        }
+        val prefs = settings.await()
         applyPreferences(prefs)
         gridMode.value = prefs[gridKey] == true
         requiresUnlock = prefs[lockKey] == true
         appLocked = requiresUnlock
-        val loaded = data.await()
         val pending = loaded.first.filter { it.pending }
         if (pending.isNotEmpty()) {
             engineSupport = capabilities.await()
@@ -311,8 +314,6 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     private suspend fun initialRows(): List<Profile> {
-        val rows = dao.all()
-        if (rows.isNotEmpty() || dao.initialized()) return rows
         // Read only active identities on the first in-place upgrade. Gecko's cleanup journal
         // and site data belong to the old engine and must never be processed by ProfileStore.
         val previous = if (app.getDatabasePath("profiles.db").exists()) {

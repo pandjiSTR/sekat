@@ -8,6 +8,7 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 - Mulai akses penyimpanan lebih awal, bagikan satu koneksi Room per proses dan siapkan tema selama pembacaan data.
 - Tunda pembuatan state kisi bila daftar pendek, siapkan bitmap pratinjau sebelum tampil dan ukur animasi pembanding pada kedua renderer di CI.
+- Animasikan pratinjau fullscreen dengan ImageView. Uji pembuatan ulang Activity tanpa navigasi ulang dan verifikasi akses dashboard dengan teks 200%.
 
 ### 28 Desember 2026 · Optimasi tampilan
 
