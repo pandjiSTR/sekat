@@ -28,6 +28,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import id.sekat.app.BrowserModel
 import id.sekat.app.Display
 import id.sekat.app.browser.Tab
@@ -72,24 +74,27 @@ fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifie
     }
     if (!display.ticket.tab.main) return
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, model, display) {
+    DisposableEffect(owner, model, display) {
         val view = display.page.session
         val bounds = Rect()
         var waiting = false
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            // Do not ask Chromium for a software draw during the transition.
-            if (!display.fullscreen && model.monitoring) {
-                // Spread concurrent readbacks across the refresh interval.
-                delay((display.ticket.generation % model.liveLimit) * 900L / model.liveLimit)
-            } else if (!model.reduced) delay(if (display.fullscreen) 400L else 300L)
-            while (true) {
-                if (!waiting && view.getGlobalVisibleRect(bounds)) {
-                    waiting = true
-                    model.capture(display, view) { waiting = false }
+        // WebView callbacks and frame expiry use Android time, independent of the
+        // animation clock. Cancel immediately when the host or its ticket changes.
+        val captureJob = owner.lifecycleScope.launch {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!display.fullscreen && model.monitoring) {
+                    delay((display.ticket.generation % model.liveLimit) * 900L / model.liveLimit)
+                } else if (!model.reduced) delay(if (display.fullscreen) 400L else 300L)
+                while (true) {
+                    if (!waiting && view.getGlobalVisibleRect(bounds)) {
+                        waiting = true
+                        model.capture(display, view) { waiting = false }
+                    }
+                    delay(if (display.fullscreen) 2200L else 900L)
                 }
-                delay(if (display.fullscreen) 2200L else 900L)
             }
         }
+        onDispose { captureJob.cancel() }
     }
 }
 

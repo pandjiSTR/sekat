@@ -135,6 +135,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Jalankan SwiftShader dan ANGLE SwiftShader pada resolusi yang sama, periksa renderer aktual dan ukur beban GPU. Catat waktu startup instalasi biasa dan ART secara terpisah. Kegagalan lima halaman pada f87869a menunjukkan risiko capture serentak. Atur jeda awal berdasarkan tiket, perkecil frame kartu mini dan pertahankan kriteria kesegaran serta jumlah anggota yang diuji. Kapasitas normal tiga halaman.
 
+## D20 · Jadwal capture Android
+
+28 Desember 2026. Pada 0d984e3 umur frame melebihi tiga detik untuk beban lima halaman pada kedua renderer. Pisahkan waktu capture dari jam animasi Compose. Gunakan lifecycleScope pemilik layar, aktif saat STARTED dan batalkan saat host atau tiket dilepas. Laporkan usia tertua antarhalaman saat akhir interval uji. Waktu kedaluwarsa, kelengkapan frame, pemeriksaan tiket dan ambang tiga detik tetap sama.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

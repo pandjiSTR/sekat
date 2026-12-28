@@ -25,6 +25,11 @@ for phase in ("expand", "full"):
           f"avg_us={motion['avg_us']} ui_us={motion['ui_us']} ui_p95_us={motion['ui_p95_us']} "
           f"gpu_us={motion['gpu_us']} swap_us={motion['swap_us']}")
 loads = [row for row in rows if "pages" in row]
+ages = [row for row in rows if "live_count" in row]
+if [int(row["live_count"]) for row in ages] != [1, 3, 5]:
+    raise SystemExit("Missing live frame age measurements")
+for row in ages:
+    print(f"- live_count={row['live_count']} oldest_ms={row['oldest_ms']}")
 if [int(item["pages"]) for item in loads] != [1, 3, 5]:
     raise SystemExit("Expected all three monitor loads")
 print("\n| Live | ms | App PSS KiB | Renderer PSS KiB | Total KiB | Estimated app mAh |")

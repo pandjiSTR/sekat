@@ -557,19 +557,22 @@ class WebViewJourneyTest {
         val initial = main { model.previews.keys.associateWith { model.snapshot(it)!!.capturedAt } }
         shellOutput("dumpsys batterystats --reset")
         val start = SystemClock.elapsedRealtime()
-        // Keep the Compose frame clock advancing during the wall-time sample.
+        // Let Compose render alongside the lifecycle-driven WebView sampling.
         ui.waitUntil(timeoutMillis = 35_000) { SystemClock.elapsedRealtime() - start >= 20_000 }
         val elapsed = SystemClock.elapsedRealtime() - start
-        main {
+        val oldestMs = main {
+            val now = SystemClock.elapsedRealtime()
             initial.forEach { (tab, time) ->
                 val frame = model.snapshot(tab)
                 check(frame != null && frame.capturedAt > time && frame.liveFor(model.preview(tab)?.ticket,
-                    SystemClock.elapsedRealtime()) > 0) {
+                    now) > 0) {
                     "Stale preview n=$count active=${model.previews.size} updated=${frame != null && frame.capturedAt > time} " +
                         "age=${frame?.let { SystemClock.elapsedRealtime() - it.capturedAt }}"
                 }
             }
+            initial.keys.maxOf { now - checkNotNull(model.snapshot(it)).capturedAt }
         }
+        metric("live_count=$count oldest_ms=$oldestMs")
         val uid = android.os.Process.myUid().toString()
         val estimate = shellOutput("dumpsys batterystats --checkin").lineSequence()
             .map { it.split(',') }.firstOrNull {
