@@ -14,7 +14,7 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 | Lingkup | Bukti yang diperlukan |
 |---|---|
 | JVM | 28 kasus, termasuk kapasitas, timeout, pin, batas cache, tekanan memori, penguncian dan callback terlambat. |
-| AVD debug | Sepuluh tahap terdahulu dan dua tambahan pada satu instalasi. Uji dua frame berbeda pada origin sintetis, tiga tata letak, fokus, jeda, fullscreen, kembali, keluarkan tanpa menghapus data, preferensi, proteksi frame dan pemblokiran setelah restart. |
+| AVD debug | Empat belas tahap pada satu instalasi. Uji dua frame berbeda pada origin sintetis, tiga tata letak, fokus, jeda, fullscreen, kembali, keluarkan tanpa menghapus data, preferensi, proteksi frame, pemblokiran setelah restart, pemulihan Activity dan akses dashboard dengan teks 200%. |
 | AVD pengukuran | Varian benchmark mewarisi release dengan kunci debug sementara. Sepuluh durasi dari awal proses hingga frame daftar siap, sepuluh perpindahan sampai callback visual WebView, statistik deadline serta penjumlahan PSS aplikasi dan proses WebView terisolasi pada AVD khusus. |
 | Beban | 1, 3, 5 dokumen dari halaman uji sama selama 20 detik tiap skenario. Uji semua tiket masih hidup sesudah interval. Batas normal tiga, varian pengukuran lima. Estimasi baterai UID dari Android dilaporkan bila positif. NA berarti tidak tersedia. |
 

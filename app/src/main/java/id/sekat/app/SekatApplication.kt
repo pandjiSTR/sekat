@@ -1,6 +1,8 @@
 package id.sekat.app
 
 import android.app.Application
+import android.content.Context
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import id.sekat.app.data.MONITOR_MIGRATION
 import id.sekat.app.data.PROFILE_MIGRATION
@@ -11,7 +13,12 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+
+internal val Context.preferences by preferencesDataStore("profile_display")
 
 /** The store lives as long as the process. No Activity, WebView or unlocked state is retained. */
 class SekatApplication : Application() {
@@ -28,6 +35,14 @@ class SekatApplication : Application() {
         // Existing metadata can load before the first Activity. Never seed from a receiver.
         firstRead = scope.async {
             if (getDatabasePath(DATABASE).exists()) existingProfiles() else null
+        }
+        // Warm DataStore's own cache. Never pass a cached lock decision to an Activity.
+        scope.launch {
+            try {
+                preferences.data.first()
+            } catch (_: IOException) {
+                // BrowserModel reads again and keeps profiles hidden on failure.
+            }
         }
     }
 

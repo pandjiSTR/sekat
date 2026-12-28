@@ -649,7 +649,9 @@ class WebViewJourneyTest {
         for (label in listOf("Pengaturan", "Tambah profil", "Tampilan daftar")) {
             val control = ui.onNodeWithContentDescription(label).assertIsDisplayed().assertHasClickAction()
             val bounds = control.fetchSemanticsNode().boundsInWindow
-            check(bounds.width >= minimum - 1 && bounds.height >= minimum - 1) { "Small target: $label" }
+            check(bounds.width >= minimum - 1 && bounds.height >= minimum - 1) {
+                "Small target: $label ${bounds.width}x${bounds.height} expected $minimum"
+            }
         }
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         ui.onNodeWithTag("open-search").assertIsDisplayed().assertHasClickAction()

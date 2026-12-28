@@ -72,7 +72,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
         var settings by remember { mutableStateOf(false) }
         if (model.appLocked && settings) SideEffect { settings = false }
         val rows by model.profiles
-        val grid by model.grid.collectAsState()
+        val grid by model.grid
         val state = if (grid || rows.size > 4) rememberLazyGridState() else null
         val shortList = rememberScrollState()
         val filters = remember { Filters() }
@@ -207,12 +207,13 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (selection.isEmpty()) {
                     TextButton(onClick = { top() }) { Text(tr("Profil", "Profiles")) }
-                    FilledIconButton(onClick = { creating = true }, enabled = model.ready && !model.busy,
-                        modifier = Modifier.size(52.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.onSurface,
-                            contentColor = MaterialTheme.colorScheme.surface)) {
-                        Icon(Icons.Default.Add, tr("Tambah profil", "Add profile"), Modifier.size(32.dp))
+                    val addLabel = tr("Tambah profil", "Add profile")
+                    val canAdd = model.ready && !model.busy
+                    Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (canAdd) 1f else .38f))
+                        .clickable(enabled = canAdd, role = Role.Button) { creating = true }
+                        .semantics { contentDescription = addLabel }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.surface)
                     }
                     TextButton(onClick = { model.showMonitor(true) }) { Text("Monitor") }
                 } else {
@@ -349,14 +350,15 @@ private fun ProfileCard(
                 if (choosing && !profile.pending) {
                     Checkbox(checked = chosen, onCheckedChange = { toggle() })
                 } else if (!profile.pending) {
-                    IconButton(onClick = { model.togglePreview(profile.id) }, enabled = available) {
-                        Icon(Icons.Default.KeyboardArrowDown,
-                            if (expanded) tr("Tutup pratinjau ${profile.name}", "Close preview of ${profile.name}") else tr("Lihat pratinjau ${profile.name}", "Preview ${profile.name}"),
+                    val previewLabel = if (expanded) tr("Tutup pratinjau ${profile.name}", "Close preview of ${profile.name}")
+                        else tr("Lihat pratinjau ${profile.name}", "Preview ${profile.name}")
+                    IconAction(previewLabel, { model.togglePreview(profile.id) }, available) {
+                        Icon(Icons.Default.KeyboardArrowDown, null,
                             Modifier.graphicsLayer { rotationZ = angle })
                     }
                     Box {
-                        IconButton(onClick = { menu = true }, enabled = available) {
-                            Icon(Icons.Default.MoreVert, tr("Menu ${profile.name}", "Menu ${profile.name}"))
+                        IconAction(tr("Menu ${profile.name}", "Menu ${profile.name}"), { menu = true }, available) {
+                            Icon(Icons.Default.MoreVert, null)
                         }
                         if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(tr("Edit profil", "Edit profile")) }, onClick = {
@@ -461,17 +463,27 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
 
 @Composable
 internal fun SettingsButton(settings: () -> Unit) {
-    IconButton(onClick = settings) {
-        Icon(Icons.Default.Settings, tr("Pengaturan", "Settings"))
+    IconAction(tr("Pengaturan", "Settings"), settings) {
+        Icon(Icons.Default.Settings, null)
+    }
+}
+
+@Composable
+private fun IconAction(label: String, action: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) {
+        if (enabled) content()
+        else CompositionLocalProvider(LocalContentColor provides LocalContentColor.current.copy(alpha = .38f), content = content)
     }
 }
 
 @Composable
 private fun GridButton(grid: Boolean, toggle: () -> Unit) {
-    IconButton(onClick = toggle) {
-        val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
+    val label = if (grid) tr("Tampilan daftar", "List view") else tr("Tampilan kisi", "Grid view")
+    IconAction(label, toggle) {
         val ink = MaterialTheme.colorScheme.onBackground
-        Canvas(Modifier.size(22.dp).semantics { contentDescription = label }) {
+        Canvas(Modifier.size(22.dp)) {
             val step = size.width / 2
             for (r in 0..1) for (c in 0..1) {
                 val w = if (grid) (if (c == 0) .22f else .66f) else .43f

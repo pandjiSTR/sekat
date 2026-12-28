@@ -2,9 +2,7 @@ package id.sekat.app
 
 import android.app.Application
 import android.content.ComponentCallbacks2
-import android.content.Context
 import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
 import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -23,7 +21,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
 
-private val Context.preferences by preferencesDataStore("profile_display")
 private val lockKey = booleanPreferencesKey("protect_application")
 private val gridKey = booleanPreferencesKey("grid")
 
@@ -56,8 +53,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     private var revision by mutableIntStateOf(0)
     private val rows = mutableStateOf<List<Profile>>(emptyList())
     val profiles: State<List<Profile>> = rows
-    private val gridMode = MutableStateFlow(false)
-    val grid = gridMode.asStateFlow()
+    private val gridMode = mutableStateOf(false)
+    val grid: State<Boolean> = gridMode
 
     fun toggleGrid() {
         viewModelScope.launch {
