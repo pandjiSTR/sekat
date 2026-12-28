@@ -790,7 +790,18 @@ class WebViewJourneyTest {
         check(rows.size == 50 && rows.none(model::locked))
         val engine = BrowserEngine()
         val context = ui.activity.applicationContext
-        for (row in if (write) rows else rows.reversed()) {
+        val target = "$origin/context-test/"
+        val order = if (write) rows else rows.reversed()
+        // Register real browsing contexts before the burst of HTTP cookie writes.
+        // Do not add a grace period between the final flush and the process stop.
+        if (write) inspectDocuments(order, write = true)
+        if (!write) main {
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            val known = ProfileStore.getInstance().allProfileNames.toSet()
+            val missing = rows.count { it.id !in known }
+            check(missing == 0) { "Profile registry missing $missing names before reopening" }
+        }
+        for (row in order) {
             val view = main { engine.create(Tab(row.id), android.content.MutableContextWrapper(context)) }
             try {
                 val cookies = main {
@@ -799,19 +810,42 @@ class WebViewJourneyTest {
                 }
                 val marker = "sekat_slot=${row.slot}"
                 fun markers() = main {
-                    cookies.getCookie(origin).orEmpty().split(';').map { it.trim() }
+                    cookies.getCookie(target).orEmpty().split(';').map { it.trim() }
                         .filter { it.startsWith("sekat_slot=") }
                 }
                 if (write) {
                     check(markers().isEmpty())
                     val saved = CompletableFuture<Boolean>()
-                    main { cookies.setCookie(origin, "$marker; Path=/; Secure; Max-Age=86400") { saved.complete(it) } }
+                    main { cookies.setCookie(target, "$marker; Path=/context-test/; Secure; Max-Age=86400") { saved.complete(it) } }
                     check(saved.get(10, TimeUnit.SECONDS))
                     main { cookies.flush() }
                 }
-                check(markers() == listOf(marker)) { "Unexpected profile storage at slot ${row.slot}" }
+                val found = markers()
+                check(found.isNotEmpty()) { "Missing cookie at slot ${row.slot}" }
+                check(found == listOf(marker)) { "Wrong or duplicate cookie at slot ${row.slot}" }
             } finally {
                 main { view.destroy() }
+            }
+        }
+        if (!write) inspectDocuments(order, write = false)
+        check(main { model.openTabs.isEmpty() })
+    }
+
+    private fun inspectDocuments(order: List<Profile>, write: Boolean) {
+        // Visit one slot at a time, including the two original profiles. Keep B's existing data.
+        for (row in order) {
+            val view = load(row)
+            check(main { model.openTabs == listOf(Tab(row.id)) })
+            try {
+                val key = if (row.slot == 1) "B" else "slot_${row.slot}"
+                if (write && row.slot != 1) {
+                    storage(view, null)
+                    storage(view, key, write = true)
+                } else {
+                    storage(view, key)
+                }
+            } finally {
+                main { model.release(Tab(row.id)) }
             }
         }
         check(main { model.openTabs.isEmpty() })

@@ -11,6 +11,8 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 
 ## Skenario otomatis
 
+Untuk 50 profil, buka dokumen uji satu per satu. Periksa cookie halaman, localStorage, IndexedDB dan Cache Storage di origin yang sama. Pertahankan data B. Setelah kunjungan, tulis penanda cookie tambahan di path terpisah melalui API setiap profil. Hentikan proses sesudah flush terakhir. Sebelum membuka profil, cek seluruh nama di ProfileStore, lalu baca penanda dan dokumen dalam urutan terbalik. Jangan menyimpan nilai cookie dalam laporan. Pengujian WebView yang baru dibuat tanpa pernah membuka dokumen dicatat terpisah.
+
 | Lingkup | Bukti yang diperlukan |
 |---|---|
 | JVM | 32 kasus, termasuk kapasitas, rantai tab pembuka, reset dengan kunci, timeout, pin, batas cache, tekanan memori dan callback terlambat. |

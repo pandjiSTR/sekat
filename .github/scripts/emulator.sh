@@ -97,16 +97,19 @@ exercise() {
   shift
   adb shell am force-stop "$package"
   # am instrument can exit zero after an assertion failure. Require exactly one pass.
-  local status=0
+  local status=0 deadline=150
+  if [[ "$method" == seedFiftyContexts || "$method" == verifyFiftyContexts ]]; then
+    deadline=420
+  fi
   echo "Starting $suite.$method"
-  timeout -k 5s 150s adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
+  timeout -k 5s "${deadline}s" adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
       "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" || status=$?
   if [[ "$status" == 0 ]] && grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
     report "- PASS · $method"
   else
     report "- FAIL · $method · adb exit $status"
     if [[ "$status" == 124 || "$status" == 137 ]]; then
-      report "- Instrumentation timeout · 150 s"
+      report "- Instrumentation timeout · $deadline s"
       timeout 10s adb shell am force-stop "$package" || true
     fi
     grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|MotionTest.kt|Process crashed' "$result" | head -24 || true
