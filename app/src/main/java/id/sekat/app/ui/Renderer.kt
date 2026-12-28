@@ -8,6 +8,7 @@ import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -153,11 +154,12 @@ fun PreviewTransition(model: BrowserModel, display: Display?) {
                 return@graphicsLayer
             }
             val t = progress.value
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             transformOrigin = TransformOrigin(0f, 0f)
             scaleX = t + (1f - t) * start.width / end.width
             scaleY = t + (1f - t) * start.height / end.height
             translationX = (start.left - end.left) * (1f - t)
             translationY = (start.top - end.top) * (1f - t)
             alpha = ((1f - t) * 4f).coerceIn(0f, 1f)
-        }.background(MaterialTheme.colorScheme.surface))
+        })
 }

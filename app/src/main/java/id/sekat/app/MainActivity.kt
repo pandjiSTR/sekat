@@ -12,6 +12,10 @@ import androidx.activity.compose.setContent
 import android.os.SystemClock
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import coil3.SingletonImageLoader
 import id.sekat.app.ui.SekatApp
 
 class MainActivity : ComponentActivity() {
@@ -54,10 +58,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val browser = model
+        val app = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            // Both are process-wide, independent of any browser profile or screen lock.
+            SingletonImageLoader.get(app)
+            app.resources.getFont(R.font.plus_jakarta_sans)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
-        val browser = model
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
@@ -83,7 +93,11 @@ class MainActivity : ComponentActivity() {
                 android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} ready_ms=$elapsed")
             }
             reportFullyDrawn()
-            if (!isDestroyed) model.checkEngine()
+            if (!isDestroyed) {
+                // The root surface now paints the entire window in the chosen theme.
+                window.setBackgroundDrawable(null)
+                model.checkEngine()
+            }
         }
         if (decor.isHardwareAccelerated) decor.viewTreeObserver.registerFrameCommitCallback(committed)
         else decor.postOnAnimation(committed)

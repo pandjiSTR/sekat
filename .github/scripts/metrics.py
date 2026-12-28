@@ -22,7 +22,8 @@ for phase in ("expand", "full"):
     key = phase + "_frames"
     motion = next(row for row in rows if key in row)
     print(f"- {key}={motion[key]} late={motion['late']} dropped={motion['dropped']} "
-          f"avg_us={motion['avg_us']} ui_us={motion['ui_us']}")
+          f"avg_us={motion['avg_us']} ui_us={motion['ui_us']} ui_p95_us={motion['ui_p95_us']} "
+          f"gpu_us={motion['gpu_us']} swap_us={motion['swap_us']}")
 loads = [row for row in rows if "pages" in row]
 if [int(item["pages"]) for item in loads] != [1, 3, 5]:
     raise SystemExit("Expected all three monitor loads")

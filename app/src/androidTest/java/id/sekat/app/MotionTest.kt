@@ -33,6 +33,10 @@ class MotionTest {
         var dropped = 0
         var total = 0L
         var cpu = 0L
+        var gpu = 0L
+        var swap = 0L
+        var gpuSamples = 0
+        val uiCosts = mutableListOf<Long>()
         override fun onFrameMetricsAvailable(window: Window, frameMetrics: FrameMetrics, dropCountSinceLastInvocation: Int) {
             val ns = frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION)
             if (ns <= 0) return
@@ -41,16 +45,29 @@ class MotionTest {
             count++
             if (ns > deadline) late++
             total += ns
-            cpu += frameMetrics.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION) +
+            val ui = frameMetrics.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION) +
                 frameMetrics.getMetric(FrameMetrics.DRAW_DURATION) +
                 frameMetrics.getMetric(FrameMetrics.ANIMATION_DURATION)
+            cpu += ui
+            uiCosts.add(ui)
+            swap += frameMetrics.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                val duration = frameMetrics.getMetric(FrameMetrics.GPU_DURATION)
+                if (duration > 0) {
+                    gpuSamples++
+                    gpu += duration
+                }
+            }
             dropped += dropCountSinceLastInvocation
         }
     }
 
     private fun report(label: String, frames: Frames) {
         check(frames.count >= 20) { "No sustained motion for $label" }
+        val p95 = frames.uiCosts.sorted()[(frames.count * 95 - 1) / 100]
+        val gpu = if (frames.gpuSamples > 0) (frames.gpu / frames.gpuSamples / 1000).toString() else "NA"
         val result = "${label}_frames=${frames.count} late=${frames.late} dropped=${frames.dropped} " +
+            "ui_p95_us=${p95 / 1000} gpu_us=$gpu swap_us=${frames.swap / frames.count / 1000} " +
             "avg_us=${frames.total / frames.count / 1000} ui_us=${frames.cpu / frames.count / 1000}"
         instrumentation.sendStatus(2, Bundle().apply { putString("stream", "\nSEKAT_METRIC $result\n") })
     }

@@ -66,7 +66,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
     }
     MaterialTheme(colorScheme = if (night) dark else light, typography = sekatTypography) {
         var settings by remember { mutableStateOf(false) }
-        LaunchedEffect(model.appLocked) { if (model.appLocked) settings = false }
+        if (model.appLocked && settings) SideEffect { settings = false }
         val rows by model.profiles
         val state = rememberLazyGridState()
         val shortList = rememberScrollState()
@@ -75,8 +75,8 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
         val profile = rows.find { it.id == display?.ticket?.tab?.profileId && !it.pending }
         val messages = remember { SnackbarHostState() }
         val message = model.message
-        LaunchedEffect(message) {
-            if (message != null) {
+        if (message != null) {
+            LaunchedEffect(message) {
                 messages.showSnackbar(message)
                 if (model.message == message) model.message = null
             }
@@ -108,7 +108,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
                 )
                 if (model.chooseTab) TabDialog(model, rows.filterNot(model::locked))
                 PreviewTransition(model, display)
-                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
+                if (message != null) SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -198,8 +198,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
                     { toggle(row.id) }, { editing = row.id })
             }
         }
-        Surface(Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(32.dp),
-            shadowElevation = 4.dp) {
+        Surface(Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(32.dp)) {
             Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (selection.isEmpty()) {
@@ -354,7 +353,7 @@ private fun ProfileCard(
                         IconButton(onClick = { menu = true }, enabled = available) {
                             Icon(Icons.Default.MoreVert, tr("Menu ${profile.name}", "Menu ${profile.name}"))
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(tr("Edit profil", "Edit profile")) }, onClick = {
                                 menu = false
                                 edit()
