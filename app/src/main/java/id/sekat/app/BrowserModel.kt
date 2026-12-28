@@ -23,19 +23,14 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
 
-private val Context.preferences by preferencesDataStore("profile_display")
+internal val Context.preferences by preferencesDataStore("profile_display")
 private val lockKey = booleanPreferencesKey("protect_application")
 private val gridKey = booleanPreferencesKey("grid")
 
 data class Display(val ticket: Ticket, val page: WebPage, val fullscreen: Boolean)
 
 class BrowserModel(private val app: Application) : AndroidViewModel(app), ComponentCallbacks2 {
-    private val store = lazy {
-        Room.databaseBuilder(app, ProfileDatabase::class.java, "webview-profiles.db")
-            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
-    }
-    private val database by store
-    private val dao get() = database.profiles()
+    private val dao get() = (app as SekatApplication).database.profiles()
     private val engine = BrowserEngine()
     private val capabilities = viewModelScope.async(Dispatchers.Default, start = CoroutineStart.LAZY) { engine.supported }
     var engineSupport by mutableStateOf<Boolean?>(null)
@@ -316,7 +311,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     private suspend fun initialRows(): List<Profile> {
-        if (dao.initialized()) return dao.all()
+        val rows = dao.all()
+        if (rows.isNotEmpty() || dao.initialized()) return rows
         // Read only active identities on the first in-place upgrade. Gecko's cleanup journal
         // and site data belong to the old engine and must never be processed by ProfileStore.
         val previous = if (app.getDatabasePath("profiles.db").exists()) {
@@ -561,7 +557,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                             display.ticket, bitmap, bitmap.allocationByteCount,
                             System.currentTimeMillis(), SystemClock.elapsedRealtime(),
                         )
-                        if (valid() && frames.publish(frame, sessions)) revision++
+                        if (valid() && frames.publish(frame, sessions)) {
+                            if (!display.fullscreen) bitmap.prepareToDraw()
+                            revision++
+                        }
                     } catch (_: RuntimeException) {
                         // Keep the last timestamped snapshot when a surface cannot be drawn.
                     } finally {
@@ -604,6 +603,5 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         requests.cancel()
         sessions.tabs.forEach(sessions::release)
         frames.clear()
-        if (store.isInitialized()) database.close()
     }
 }

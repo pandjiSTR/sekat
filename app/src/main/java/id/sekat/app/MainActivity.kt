@@ -71,14 +71,12 @@ class MainActivity : ComponentActivity() {
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (!browser.ready && browser.busy) return false
+                if (!reported && browser.busy) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
         })
-        setContent {
-            if (browser.ready || !browser.busy) SekatApp(browser, ::readyFrame)
-        }
+        setContent { SekatApp(browser, ::readyFrame) }
     }
 
     private var reported = false
@@ -86,11 +84,12 @@ class MainActivity : ComponentActivity() {
     private fun readyFrame() {
         if (reported) return
         reported = true
+        val composeMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
         val decor = window.decorView
         val committed = Runnable {
             if (BuildConfig.BUILD_TYPE == "startup" || BuildConfig.BUILD_TYPE == "benchmark") {
                 val elapsed = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} ready_ms=$elapsed")
+                android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} compose_ms=$composeMs ready_ms=$elapsed")
             }
             reportFullyDrawn()
             if (!isDestroyed) {

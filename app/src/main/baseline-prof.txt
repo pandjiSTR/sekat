@@ -1,3 +1,5 @@
+Lid/sekat/app/SekatApplication;
+HSPLid/sekat/app/SekatApplication**->**(**)**
 Lid/sekat/app/MainActivity;
 Lid/sekat/app/BrowserModel;
 Lid/sekat/app/data/Profile;

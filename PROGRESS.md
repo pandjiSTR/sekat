@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 28 Desember 2026
-- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Kedua workflow lulus di `32780b4`. Belum siap untuk distribusi publik.
-- **Langkah berikutnya** — Telusuri startup dan keterlambatan frame. Lengkapi pengukuran dan uji HP sesuai [BETA.md](BETA.md).
+- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Kedua workflow lulus di `1e902e9`. Target startup tercapai di SwiftShader dengan profil ART. Target pindah sesi tercapai di kedua renderer.
+- **Langkah berikutnya** — Rekam trace di HP kelas menengah untuk memisahkan biaya compositor dan rendering aplikasi. Startup instalasi biasa, startup ANGLE dan kelancaran frame masih perlu diperbaiki. Lihat [BETA.md](BETA.md).
 
 ## Cara memperbarui
 
@@ -15,7 +15,7 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 28 tes JVM, lint, build debug dan release serta 12 tahap emulator lulus pada 32780b4. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
+| CI dan HP | 28 tes JVM, lint, build debug dan release serta 12 tahap emulator lulus pada 1e902e9. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -77,6 +77,9 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ### Fase 3 · Beta publik
 
+- [x] Tinjau tangkapan layar Profil dan Monitor tanpa merek di kiri atas. Cocokkan build, pengukuran dengan dua renderer dan usia frame pada 1e902e9.
+- [ ] Verifikasi konsistensi startup di bawah 1500 ms pada instalasi biasa dan kelancaran animasi di perangkat fisik.
+
 - [x] 3A–3B — Uji preferensi tampilan, pergantian bahasa dan pemblokiran akses serta pratinjau terlindungi pada AVD.
 - [x] 3C — Catat 10 sampel startup, 10 perpindahan dan statistik frame pada varian benchmark di AVD.
 
@@ -91,6 +94,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 28 Des 2026 · Emulator | `1e902e9f67cfd5f8b8a997b0237a99f2bef5f143` / sama | [Emulator 52298733955](https://github.com/pandjiSTR/sekat/actions/runs/52298733955) · [Android 52298733855](https://github.com/pandjiSTR/sekat/actions/runs/52298733855) | Keempat job lulus. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52298733855/artifacts/18052036825) 32.424.716 byte. [28 tes JVM dan lint](https://github.com/pandjiSTR/sekat/actions/runs/52298733855/artifacts/18050983031), [12 tes AVD](https://github.com/pandjiSTR/sekat/actions/runs/52298733955/artifacts/18052061193), [SwiftShader](https://github.com/pandjiSTR/sekat/actions/runs/52298733955/artifacts/18050863228) dan [ANGLE](https://github.com/pandjiSTR/sekat/actions/runs/52298733955/artifacts/18049874658). API 36, 3072 MiB, WebView 133.0.6943.137. Lihat [BETA.md](BETA.md) untuk penyimpangan. |
 | 28 Des 2026 · Emulator | `8e3481b9664a33c957dda3840c3237f22d93209c` / sama | [Emulator 52297022080](https://github.com/pandjiSTR/sekat/actions/runs/52297022080) · [Android 52297022056](https://github.com/pandjiSTR/sekat/actions/runs/52297022056) | Kedua benchmark lulus dengan 5 halaman. Umur tertua 896 ms SwiftShader dan 753 ms ANGLE. Startup ART 1247/1588 ms dan 1328,5/1732 ms. Perpindahan hangat 172/249 dan 190/233 ms. Build Android lulus. Debug berhenti menunggu pesan worker B setelah restart. |
 | 28 Des 2026 · Emulator | `0d984e3a637d13177a5419a5f8ca833edcef2cc3` / sama | [Emulator 52295000231](https://github.com/pandjiSTR/sekat/actions/runs/52295000231) · [Android 52295000162](https://github.com/pandjiSTR/sekat/actions/runs/52295000162) | Android, debug 12/12, pergantian, transisi dan beban 1 serta 3 halaman lulus. Pengukuran 5 halaman gagal pada kedua renderer, umur 3989 dan 4384 ms. Delay diatur jam tes Compose sedangkan kedaluwarsa diukur berdasarkan waktu Android. |
 | 28 Des 2026 · Emulator | `f87869aebf3f280e4734624db1308ee5bd30e051` / sama | [Emulator 52293019203](https://github.com/pandjiSTR/sekat/actions/runs/52293019203) · [Android 52293019205](https://github.com/pandjiSTR/sekat/actions/runs/52293019205) | Android dan benchmark SwiftShader lulus. Startup biasa 1491/1882 ms, ART 1271,5/1471 ms dan sesi hangat 166,5/241 ms. Debug gagal pada pemilihan Terang sebelum pembaruan bahasa. Permintaan Lavapipe menghasilkan ANGLE SwiftShader menurut SurfaceFlinger. Pada 5 Live, satu frame berumur 3300 ms sehingga gagal pemeriksaan kesegaran. |
@@ -127,6 +131,10 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**28 Desember 2026 · Optimasi instalasi biasa dan ANGLE** — Lanjut D22. Cek hasil terbaru di bagian bukti. Tahap berikutnya setelah pengukuran adalah verifikasi aksesibilitas dan pemulihan dalam fase 3. Tidak ada rencana publikasi otomatis.
+
+**28 Desember 2026 · Verifikasi optimasi** — SHA 1e902e9 pada main, checkout dan kelima artifact cocok. Perbaikan akses profil, capture dan probe service worker lulus 12 skenario. Lint 0 galat dan 11 peringatan. Monitor lima halaman lulus dengan usia maksimum pada akhir uji 917 ms dan 171 ms. Kedua target waktu tercapai pada AVD utama dengan ART. Startup belum konsisten lintas kondisi dan sebagian besar frame masih terlambat. Semua build dan pengujian di GitHub Actions. Distribusi dan pengujian HP belum dilakukan.
 
 **28 Desember 2026 · Optimasi** — Perubahan D17 dan skenario pengukuran sudah ditulis. Tunggu hasil kedua workflow pada SHA baru. Target waktu tetap 1500 ms dan 350 ms.
 

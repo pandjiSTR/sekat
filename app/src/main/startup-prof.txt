@@ -1,3 +1,5 @@
+Lid/sekat/app/SekatApplication;
+SLid/sekat/app/SekatApplication;->onCreate()V
 Lid/sekat/app/MainActivity;
 Lid/sekat/app/BrowserModel;
 Lid/sekat/app/BrowserModelKt;

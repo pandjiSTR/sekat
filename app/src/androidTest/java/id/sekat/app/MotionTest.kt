@@ -119,6 +119,31 @@ class MotionTest {
             }
             report("expand", expand)
             report("full", full)
+            // Separate calibration after the real journeys. Use the same secure window,
+            // system animation scale and display, with no WebView or Compose work.
+            val control = Frames()
+            lateinit var bar: android.view.View
+            scenario.onActivity { activity ->
+                model.dashboard()
+                model.release(tab)
+                val panel = android.widget.FrameLayout(activity)
+                panel.setBackgroundColor(android.graphics.Color.WHITE)
+                bar = android.view.View(activity)
+                bar.setBackgroundColor(android.graphics.Color.BLUE)
+                panel.addView(bar, 96, 96)
+                activity.setContentView(panel)
+            }
+            SystemClock.sleep(500)
+            main { window.addOnFrameMetricsAvailableListener(control, handler) }
+            repeat(10) { index ->
+                main {
+                    val end = if (index % 2 == 0) (window.decorView.width - bar.width).toFloat() else 0f
+                    bar.animate().translationX(end).setDuration(350L).start()
+                }
+                SystemClock.sleep(500)
+            }
+            main { window.removeOnFrameMetricsAvailableListener(control) }
+            report("control", control)
         }
     }
 }

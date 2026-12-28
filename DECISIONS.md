@@ -143,6 +143,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Pisahkan [aturan tata letak DEX](https://developer.android.com/topic/performance/startupprofiles/dex-layout-optimizations) untuk pemuatan data dan dashboard dari Baseline Profile yang juga mencakup perpindahan profil. Gunakan aturan manual sebagai titik awal. Pada probe restart beri batas tiga permintaan identitas enam detik per permintaan ke worker aktif yang sama. Tidak ada pendaftaran ulang atau pengabaian respons salah.
 
+## D22 · Penyimpanan proses dan pembanding grafis
+
+28 Desember 2026. Buka penyimpanan preferensi dan siapkan koneksi Room yang sudah ada saat proses aplikasi mulai. Hanya model layar yang memeriksa ulang data aktual, status kunci dan jurnal penghapusan sebelum interaksi. Tidak ada WebView atau autentikasi dalam Application. Pertahankan resolusi, skala animasi, jumlah sampel dan pengukuran dari awal proses hingga commit dashboard. Setelah pengujian transisi, ukur animasi satu View dalam jendela yang sama untuk membedakan beban renderer emulator dari beban aplikasi. Angka pembanding dilaporkan terpisah.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

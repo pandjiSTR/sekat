@@ -28,7 +28,25 @@ Bandingkan dua instalasi bersih dari varian startup dengan R8. Ukur masing-masin
 
 Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 6. Pertahankan skala animasi 1 dan periode tenang 30 detik setelah boot. Catat nama renderer GLES aktual dari SurfaceFlinger, resolusi dan densitas. Bandingkan SwiftShader dengan SwiftShader melalui ANGLE pada SHA yang sama, termasuk semua sampel pertama. Permintaan Lavapipe pada f87869a ternyata menghasilkan ANGLE SwiftShader, sehingga gunakan mode swangle secara eksplisit. Angka dari runner berbeda dapat dipengaruhi beban host. Durasi UI menggabungkan animasi, pengukuran, tata letak dan draw. Waktu GPU dan swap dapat tumpang tindih dengan tahap lain. Ukur setiap tahap secara terpisah.
 
-## Hasil 28 Desember 2026
+## Hasil optimasi 28 Desember 2026 · 1e902e9
+
+[Android](https://github.com/pandjiSTR/sekat/actions/runs/52298733855) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52298733955) lulus. SHA cocok pada kelima artifact. Build debug dan release, 28 tes JVM, lint (0 galat, 11 peringatan), 12 skenario fungsional dan kedua benchmark berhasil. Tangkapan layar Profil dan Monitor memperlihatkan judul menggantikan logo dan tulisan di kiri atas.
+
+Setiap sel waktu berisi median dan p95 dari 10 sampel, dalam milidetik. API 36 x86_64, 1080 × 2400, 420 dpi, WebView 133.0.6943.137. Kedua renderer memakai GPU software. Startup diukur pada varian startup turunan release dengan R8, sedangkan perpindahan profil diukur lewat callback visual pada varian benchmark. APK debug yang diunggah terpisah dari kedua varian ukur.
+
+| Renderer | Startup biasa | Startup ART | Pindah sesi hangat |
+|---|---:|---:|---:|
+| SwiftShader | 1563,5 / 2268 | 1124,5 / 1276 | 157 / 256 |
+| ANGLE SwiftShader | 2228 / 3048 | 1528,5 / 1894 | 225 / 266 |
+
+| Renderer | Terlambat saat pindah | Ekspansi | Fullscreen | Usia tertua 1 / 3 / 5 Live setelah 20 detik |
+|---|---:|---:|---:|---:|
+| SwiftShader | 21/27 | 104/122 | 82/99 | 329 / 794 / 917 ms |
+| ANGLE SwiftShader | 28/28 | 73/76 | 67/67 | 286 / 799 / 171 ms |
+
+Startup <1500 ms tercapai dengan profil ART pada SwiftShader. Perpindahan hangat <350 ms tercapai di kedua renderer. GPU membutuhkan rata-rata 34,9 ms saat ekspansi dan 29,3 ms saat fullscreen di SwiftShader, serta 51,6 dan 44,4 ms di ANGLE. Masih banyak frame terlambat. Konfirmasi dengan trace frame dan GPU pada HP kelas menengah. CI memeriksa kelengkapan sampel dan ketepatan fungsi. Kelulusan job tidak menjamin semua target waktu tercapai.
+
+## Hasil awal 28 Desember 2026 · 32780b4
 
 Commit [32780b4](https://github.com/pandjiSTR/sekat/commit/32780b4884ecdf10759b6505ec1a229ab22777be) cocok dengan kedua checkout dan keempat artifact. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52149666280) berhasil merakit debug dan release. APK debug berukuran 32.391.948 byte. Semua 28 tes JVM lulus. Lint menghasilkan 0 galat dan 11 peringatan terkait target SDK, versi dependensi dan direktori ikon v26.
 

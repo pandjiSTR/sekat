@@ -77,7 +77,7 @@ cold_starts() {
       sleep 0.2
     done
     test -n "$timing"
-    adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+' | tail -1
+    adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+' | tail -1
     echo "$key=${timing#*=}" | tee -a "$RUNNER_TEMP/timings"
   done
 }

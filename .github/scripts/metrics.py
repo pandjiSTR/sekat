@@ -18,7 +18,7 @@ for key in ("plain_ms", "ready_ms", "warm_ms"):
 frames = next(row for row in rows if "frames" in row)
 print(f"- frames={int(frames['frames'])} missed={int(frames['missed_deadline'])} "
       f"lost={int(frames['callbacks_dropped'])}")
-for phase in ("expand", "full"):
+for phase in ("expand", "full", "control"):
     key = phase + "_frames"
     motion = next(row for row in rows if key in row)
     print(f"- {key}={motion[key]} late={motion['late']} dropped={motion['dropped']} "

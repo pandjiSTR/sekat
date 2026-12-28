@@ -4,6 +4,11 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 28 Desember 2026 · Startup dan pengukuran grafis
+
+- Mulai akses penyimpanan lebih awal, bagikan satu koneksi Room per proses dan siapkan tema selama pembacaan data.
+- Tunda pembuatan state kisi bila daftar pendek, siapkan bitmap pratinjau sebelum tampil dan ukur animasi pembanding pada kedua renderer di CI.
+
 ### 28 Desember 2026 · Optimasi tampilan
 
 - Hilangkan logo dan nama aplikasi dari kiri atas Profil dan Monitor. Pindahkan tombol ke baris judul.

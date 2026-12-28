@@ -5,6 +5,7 @@
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <application
+        android:name=".SekatApplication"
         android:label="Sekat"
         android:theme="@style/Theme.Sekat"
         android:allowBackup="false"

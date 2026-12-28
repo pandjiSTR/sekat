@@ -67,10 +67,13 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     MaterialTheme(colorScheme = if (night) dark else light, typography = sekatTypography) {
+        // Prepare the theme while stores open. No profile content before protection is known.
+        if (!model.ready && model.busy) return@MaterialTheme
         var settings by remember { mutableStateOf(false) }
         if (model.appLocked && settings) SideEffect { settings = false }
         val rows by model.profiles
-        val state = rememberLazyGridState()
+        val grid by model.grid.collectAsState()
+        val state = if (grid || rows.size > 4) rememberLazyGridState() else null
         val shortList = rememberScrollState()
         val filters = remember { Filters() }
         val display = model.screen
@@ -98,7 +101,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
                     SiteDialogs(model.requests, profile.identity())
                 } else {
                     if (model.monitoring) Monitor(model, rows) { settings = true }
-                    else Dashboard(model, rows, state, shortList, filters) { settings = true }
+                    else Dashboard(model, rows, grid, state, shortList, filters) { settings = true }
                 }
                 if (settings) Settings(model) { settings = false }
                 if (model.opening) AlertDialog(
@@ -118,8 +121,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridState, shortList: ScrollState, filters: Filters, settings: () -> Unit) {
-    val grid by model.grid.collectAsState()
+private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, state: LazyGridState?, shortList: ScrollState, filters: Filters, settings: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf(emptySet<String>()) }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +135,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
     fun top() {
         selection = emptySet()
         scope.launch {
-            if (!grid && rows.size <= 4) shortList.scrollTo(0) else state.scrollToItem(0)
+            if (state == null) shortList.scrollTo(0) else state.scrollToItem(0)
         }
     }
     fun reset() {
@@ -177,7 +179,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, state: LazyGridS
             Text(if (rows.isEmpty()) tr("Buat profil pertama Anda.", "Create your first profile.") else tr("Tidak ada profil yang cocok.", "No matching profiles."))
             if (rows.isNotEmpty()) TextButton(onClick = ::reset) { Text(tr("Reset filter", "Reset filters")) }
         }
-        if (!grid && rows.size <= 4) {
+        if (state == null) {
             Column(Modifier.weight(1f).fillMaxWidth().testTag("profiles").verticalScroll(shortList)
                 .padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (row in matches) key(row.id) {
