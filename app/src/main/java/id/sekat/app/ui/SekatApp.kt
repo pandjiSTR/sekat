@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -277,16 +279,17 @@ private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $g
 
 @Composable
 internal fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
-    FilterChip(
-        selected = selected, onClick = choose, label = { Text(label) },
-        modifier = Modifier.testTag("filter-$label"),
-        shape = RoundedCornerShape(50),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-            selectedLabelColor = MaterialTheme.colorScheme.surface,
-        ),
-    )
+    val colors = MaterialTheme.colorScheme
+    val pill = RoundedCornerShape(50)
+    Box(Modifier.testTag("filter-$label").clip(pill)
+        .selectable(selected, role = Role.Button, onClick = choose)
+        .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        Text(label, style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.surface else colors.onSurface,
+            modifier = Modifier.background(if (selected) colors.onSurface else colors.surface, pill)
+                .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, pill)
+                .padding(horizontal = 16.dp, vertical = 7.dp))
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -301,7 +301,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     private suspend fun initialize() = coroutineScope {
         val data = async(Dispatchers.IO) { initialRows() to dao.monitored() }
-        val prefs = app.preferences.data.first()
+        val prefs = withContext(Dispatchers.IO) { app.preferences.data.first() }
         applyPreferences(prefs)
         gridMode.value = prefs[gridKey] == true
         requiresUnlock = prefs[lockKey] == true

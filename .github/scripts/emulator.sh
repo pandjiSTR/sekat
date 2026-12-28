@@ -5,7 +5,7 @@ mkdir -p evidence
 report() {
   printf '%s\n' "$1" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
 }
-report "### Sekat · $VARIANT · API 36 · x86_64 · $GITHUB_SHA"
+report "### Sekat · $VARIANT · API 36 · x86_64 · $EMULATOR_GPU · $GITHUB_SHA"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
@@ -23,7 +23,7 @@ fi
 emulator -list-avds | grep -Fx sekat
 adb start-server
 emulator -avd sekat -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader -feature -Vulkan -accel on -cores 4 -memory 3072 -camera-back none -camera-front none \
+  -gpu "$EMULATOR_GPU" -feature -Vulkan -accel on -cores 4 -memory 3072 -camera-back none -camera-front none \
   > "$RUNNER_TEMP/boot.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -47,6 +47,8 @@ adb shell svc wifi disable
 adb shell svc data disable
 provider=$(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')
 report "- $provider"
+report "- $(adb shell wm size) · $(adb shell wm density)"
+report "- $(adb shell dumpsys SurfaceFlinger | grep 'GLES:' | head -1 || true)"
 package=id.sekat.app
 install_suite() {
   adb install -t "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
@@ -97,6 +99,8 @@ exercise() {
   fi
 }
 if [[ "$VARIANT" == benchmark ]]; then
+  # Keep the first fresh-install sample, but let OS provisioning settle first.
+  sleep 30
   adb shell dumpsys battery unplug
   adb install -t app/build/outputs/apk/startup/app-startup.apk
   cold_starts plain_ms

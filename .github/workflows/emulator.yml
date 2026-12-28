@@ -19,9 +19,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [debug, benchmark]
+        include:
+          - variant: debug
+            gpu: swiftshader
+          - variant: benchmark
+            gpu: swiftshader
+          - variant: benchmark
+            gpu: lavapipe
     env:
       VARIANT: ${{ matrix.variant }}
+      EMULATOR_GPU: ${{ matrix.gpu }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -53,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Sekat-${{ matrix.variant }}-API36
+          name: Sekat-${{ matrix.variant }}-API36${{ matrix.gpu == 'lavapipe' && '-lavapipe' || '' }}
           path: |
             evidence/report.md
             evidence/dashboard.png

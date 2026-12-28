@@ -27,6 +27,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
         create("startup") {
@@ -38,6 +39,7 @@ android {
             initWith(getByName("release"))
             // White-box instrumentation relies on production types and Compose test hooks.
             isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
             buildConfigField("int", "LIVE_LIMIT", "5")

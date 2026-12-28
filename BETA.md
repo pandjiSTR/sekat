@@ -24,6 +24,10 @@ Pengujian tidak menyalin data akun. Hanya gambar sintetis, hasil numerik, lapora
 
 Bandingkan dua instalasi bersih dari varian startup dengan R8. Ukur masing-masing 10 kali sejak awal proses sampai frame dashboard dengan profil siap dikirim untuk ditampilkan. `plain_ms` memakai instalasi biasa. `ready_ms` memakai [Baseline Profile](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure) bawaan APK dengan verifikasi ART speed-profile. Sampel pertama mencakup inisialisasi data. Varian benchmark untuk instrumentasi tanpa minifikasi memakai profil ART yang sama dari sumbernya. Ukur transisi selama sepuluh ekspansi dan sepuluh pembukaan fullscreen memakai jam Android dan skala animasi 1. Bedakan frame transisi dari statistik perpindahan hangat. Protokol lama mengatur skala animasi ke 0 dan mengukur startup dengan callback Compose.
 
+### Perbandingan renderer emulator
+
+Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 6. Pertahankan skala animasi 1 dan periode tenang 30 detik setelah boot. Catat nama renderer GLES aktual dari SurfaceFlinger, resolusi dan densitas. Bandingkan SwiftShader dengan Lavapipe pada SHA yang sama, termasuk semua sampel pertama. Angka dari runner berbeda dapat dipengaruhi beban host. Durasi UI menggabungkan animasi, pengukuran, tata letak dan draw. Waktu GPU dan swap dapat tumpang tindih dengan tahap lain. Ukur setiap tahap secara terpisah.
+
 ## Hasil 28 Desember 2026
 
 Commit [32780b4](https://github.com/pandjiSTR/sekat/commit/32780b4884ecdf10759b6505ec1a229ab22777be) cocok dengan kedua checkout dan keempat artifact. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52149666280) berhasil merakit debug dan release. APK debug berukuran 32.391.948 byte. Semua 28 tes JVM lulus. Lint menghasilkan 0 galat dan 11 peringatan terkait target SDK, versi dependensi dan direktori ikon v26.
