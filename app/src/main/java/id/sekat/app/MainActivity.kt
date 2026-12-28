@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (!reported && (browser.busy || browser.ready)) return false
+                if (!reported && browser.busy) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
@@ -84,8 +84,6 @@ class MainActivity : ComponentActivity() {
     private fun readyFrame() {
         if (reported) return
         reported = true
-        // The first composed surface fills the window, including on the lock screen.
-        window.setBackgroundDrawable(null)
         val composeMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
         val decor = window.decorView
         val committed = Runnable {
@@ -95,6 +93,7 @@ class MainActivity : ComponentActivity() {
             }
             reportFullyDrawn()
             if (!isDestroyed) {
+                window.setBackgroundDrawable(null)
                 model.checkEngine()
             }
         }

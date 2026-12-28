@@ -2,6 +2,7 @@ package id.sekat.app
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import id.sekat.app.data.MONITOR_MIGRATION
@@ -14,15 +15,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 internal val Context.preferences by preferencesDataStore("profile_display")
 
 /** The store lives as long as the process. No Activity, WebView or unlocked state is retained. */
 class SekatApplication : Application() {
     private var firstRead: Deferred<Pair<List<Profile>, List<String>>?>? = null
+    private var firstSettings: Deferred<Preferences>? = null
     internal val database by lazy {
         Room.databaseBuilder(this, ProfileDatabase::class.java, DATABASE)
             .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
@@ -36,14 +36,14 @@ class SekatApplication : Application() {
         firstRead = scope.async {
             if (getDatabasePath(DATABASE).exists()) existingProfiles() else null
         }
-        // Warm DataStore's own cache. Never pass a cached lock decision to an Activity.
-        scope.launch {
-            try {
-                preferences.data.first()
-            } catch (_: IOException) {
-                // BrowserModel reads again and keeps profiles hidden on failure.
-            }
-        }
+        firstSettings = scope.async { preferences.data.first() }
+    }
+
+    // The first model is the only writer. Never reuse this read after a model can change the lock.
+    internal suspend fun takeInitialSettings(): Preferences {
+        val pending = firstSettings
+        firstSettings = null
+        return pending?.await() ?: preferences.data.first()
     }
 
     // Called on main before any model mutation. Consume at most once, including on failure.

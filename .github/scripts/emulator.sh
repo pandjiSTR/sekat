@@ -70,14 +70,21 @@ cold_starts() {
     # Let the launcher finish the previous close animation before starting a fresh process.
     sleep 2
     adb logcat -c
-    adb shell am start -W -n "$package/.MainActivity" >/dev/null
+    echo "Launching $key $launch/10"
+    if ! timeout -k 5s 60s adb shell am start -W -n "$package/.MainActivity" >/dev/null; then
+      report "- FAIL · $key $launch/10 · Activity launch"
+      return 1
+    fi
     timing=""
     for attempt in {1..50}; do
       timing=$(adb logcat -d -s SekatTiming:I | grep -oE 'ready_ms=[0-9]+' | tail -1 || true)
       [[ -n "$timing" ]] && break
       sleep 0.2
     done
-    test -n "$timing"
+    if [[ -z "$timing" ]]; then
+      report "- FAIL · $key $launch/10 · missing dashboard frame"
+      return 1
+    fi
     adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+' | tail -1
     echo "$key=${timing#*=}" | tee -a "$RUNNER_TEMP/timings"
   done
@@ -89,12 +96,18 @@ exercise() {
   shift
   adb shell am force-stop "$package"
   # am instrument can exit zero after an assertion failure. Require exactly one pass.
-  if adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
-      "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" &&
-      grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
+  local status=0
+  echo "Starting $suite.$method"
+  timeout -k 5s 150s adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
+      "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" || status=$?
+  if [[ "$status" == 0 ]] && grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
     report "- PASS · $method"
   else
-    report "- FAIL · $method"
+    report "- FAIL · $method · adb exit $status"
+    if [[ "$status" == 124 || "$status" == 137 ]]; then
+      report "- Instrumentation timeout · 150 s"
+      timeout 10s adb shell am force-stop "$package" || true
+    fi
     grep -E 'Exception|Error|FAILURES|INSTRUMENTATION_|WebViewJourneyTest.kt|MotionTest.kt|Process crashed' "$result" | head -24 || true
     return 1
   fi

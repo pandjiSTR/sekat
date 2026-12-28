@@ -293,7 +293,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     fun start() = write(startup = true) {}
 
     private suspend fun initialize() = coroutineScope {
-        val settings = async(Dispatchers.IO) { app.preferences.data.first() }
+        val settings = async { stores.takeInitialSettings() }
         val loaded = stores.takeInitialProfiles() ?: withContext(Dispatchers.IO) {
             initialRows() to dao.monitored()
         }
@@ -556,7 +556,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                             System.currentTimeMillis(), SystemClock.elapsedRealtime(),
                         )
                         if (valid() && frames.publish(frame, sessions)) {
-                            if (!display.fullscreen) bitmap.prepareToDraw()
+                              bitmap.prepareToDraw()
                             revision++
                         }
                     } catch (_: RuntimeException) {
