@@ -31,12 +31,30 @@ Sekat · Uji WebView
       const reg = entries[0]
       if (entries.length !== 1 || reg.scope !== scope ||
           reg.active?.scriptURL !== location.origin + '/worker-' + owner + '.js') throw Error()
-      const channel = new MessageChannel()
-      channel.port1.onmessage = event => {
-        window.workerResult = event.data === owner ? 'passed' : 'wrong worker'
-        channel.port1.close()
+      // After a process restart Chromium may still be waking the registered worker.
+      // Only a missing reply is retryable. Never replace a registration on restart.
+      const active = reg.active
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (active !== reg.active || active.state !== 'activated') throw Error()
+        const channel = new MessageChannel()
+        let timeout
+        try {
+          const reply = await new Promise((resolve, reject) => {
+            channel.port1.onmessage = event => resolve(event)
+            channel.port1.onmessageerror = () => reject(Error())
+            timeout = setTimeout(() => resolve(null), 6000)
+            active.postMessage('identify', [channel.port2])
+          })
+          if (reply !== null) {
+            window.workerResult = reply.data === owner ? 'passed' : 'wrong worker'
+            return
+          }
+        } finally {
+          clearTimeout(timeout)
+          channel.port1.close()
+        }
       }
-      reg.active.postMessage('identify', [channel.port2])
+      window.workerResult = 'worker did not reply'
     } catch (error) {
       window.workerResult = error.name
     }

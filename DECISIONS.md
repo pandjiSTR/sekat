@@ -139,6 +139,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Pada 0d984e3 umur frame melebihi tiga detik untuk beban lima halaman pada kedua renderer. Pisahkan waktu capture dari jam animasi Compose. Gunakan lifecycleScope pemilik layar, aktif saat STARTED dan batalkan saat host atau tiket dilepas. Laporkan usia tertua antarhalaman saat akhir interval uji. Waktu kedaluwarsa, kelengkapan frame, pemeriksaan tiket dan ambang tiga detik tetap sama.
 
+## D21 · Jalur awal dan pengujian restart
+
+28 Desember 2026. Pisahkan [aturan tata letak DEX](https://developer.android.com/topic/performance/startupprofiles/dex-layout-optimizations) untuk pemuatan data dan dashboard dari Baseline Profile yang juga mencakup perpindahan profil. Gunakan aturan manual sebagai titik awal. Pada probe restart beri batas tiga permintaan identitas enam detik per permintaan ke worker aktif yang sama. Tidak ada pendaftaran ulang atau pengabaian respons salah.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.
