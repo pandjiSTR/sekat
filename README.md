@@ -14,7 +14,7 @@ Mulai setiap sesi dengan [AGENTS.md](AGENTS.md) dan [PROGRESS.md](PROGRESS.md). 
 
 Tekan **+** untuk menambah satu atau banyak profil. Gunakan awalan nama, jumlah dan nomor awal untuk membuat beberapa profil dalam satu grup. Gabungan grup dan nama harus unik. Ketuk ikon kanan atas untuk daftar atau kisi. Cari berdasarkan nama, grup atau domain beranda. Tekan lama kartu atau gunakan **Pilih semua** untuk menyematkan profil yang tampil.
 
-Ketuk kartu untuk membuka profil atau panah untuk melihat preview. Di browser, ketuk nama untuk beralih profil dan domain untuk mengubah alamat atau membuat tab. Simpan draf sebelum berpindah. Gunakan menu kartu untuk menghapus data profil. Setelah penghapusan dikonfirmasi WebView, buat pengganti dengan identitas baru atau hapus profil dari daftar.
+Ketuk kartu untuk membuka profil atau panah untuk melihat preview. Di browser, ketuk nama untuk beralih profil dan domain untuk mengubah alamat atau membuat tab. Simpan draf sebelum berpindah. **Hapus data profil** mempertahankan identitas tampilan dan kunci dengan konteks WebView baru. **Hapus profil** juga menghilangkan kartu. Keduanya menutup tab dan mengeluarkan profil dari Monitor. Jika WebView belum mengonfirmasi penghapusan, profil tetap diblokir dan aplikasi mencoba lagi setelah dibuka ulang.
 
 ## Build melalui GitHub Actions
 

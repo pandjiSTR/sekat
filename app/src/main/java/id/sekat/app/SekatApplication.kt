@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import id.sekat.app.data.MONITOR_MIGRATION
+import id.sekat.app.data.CLEANUP_MIGRATION
 import id.sekat.app.data.PROFILE_MIGRATION
 import id.sekat.app.data.ProfileDatabase
 import id.sekat.app.data.Profile
@@ -25,7 +26,7 @@ class SekatApplication : Application() {
     private var firstSettings: Deferred<Preferences>? = null
     internal val database by lazy {
         Room.databaseBuilder(this, ProfileDatabase::class.java, DATABASE)
-            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
+            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION, CLEANUP_MIGRATION).build()
     }
 
     override fun onCreate() {

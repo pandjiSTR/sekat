@@ -3,6 +3,8 @@ package id.sekat.app.ui
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -56,7 +58,7 @@ fun Settings(model: BrowserModel, dismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Pengaturan", "Settings"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-                IconButton(onClick = dismiss) { Icon(Icons.Default.Close, tr("Tutup", "Close")) }
+                IconAction(tr("Tutup", "Close"), dismiss) { Icon(Icons.Default.Close, null) }
             }
             Text(tr("Tampilan", "Appearance"), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -70,17 +72,19 @@ fun Settings(model: BrowserModel, dismiss: () -> Unit) {
                 GroupFilter("Indonesia", !english) { model.preference("language", "id") }
                 GroupFilter("English", english) { model.preference("language", "en") }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = model.reduced, role = Role.Switch,
+                onValueChange = { model.preference("motion", if (it) "off" else "on") }),
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Kurangi gerakan", "Reduce motion"), Modifier.weight(1f))
-                Switch(checked = model.reduced, onCheckedChange = {
-                    model.preference("motion", if (it) "off" else "on")
-                })
+                Switch(checked = model.reduced, onCheckedChange = null)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = model.requiresUnlock, role = Role.Switch, enabled = !model.busy,
+                onValueChange = { enable -> activity.authenticate { dismiss(); model.setAppProtection(enable) } }),
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Kunci aplikasi", "App lock"), Modifier.weight(1f))
-                Switch(checked = model.requiresUnlock, enabled = !model.busy, onCheckedChange = { enable ->
-                    activity.authenticate { dismiss(); model.setAppProtection(enable) }
-                })
+                Switch(checked = model.requiresUnlock, enabled = !model.busy, onCheckedChange = null)
             }
             Text(tr("Gunakan biometrik atau kunci layar Android. Sesi yang dilindungi ditutup saat keluar dari aplikasi. Simpan draf terlebih dahulu.",
                 "Use biometrics or your Android screen lock. Protected tabs close when you leave the app. Save drafts first."))

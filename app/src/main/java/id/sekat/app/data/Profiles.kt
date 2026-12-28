@@ -6,6 +6,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import id.sekat.app.browser.HOME
 import java.util.UUID
 
+// REVIEW preserves the two-step decision for deletions started by older versions.
+enum class Cleanup { REVIEW, RESET, DELETE }
+
 @Entity(indices = [Index(value = ["slot"], unique = true)])
 data class Profile(
     @PrimaryKey val id: String,
@@ -17,11 +20,15 @@ data class Profile(
     @ColumnInfo(defaultValue = "'https://muse.ai/'") val homepage: String = HOME,
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
     @ColumnInfo(defaultValue = "0") val protectedAccess: Boolean = false,
+    @ColumnInfo(defaultValue = "'REVIEW'") val cleanup: Cleanup = Cleanup.REVIEW,
 ) {
-    fun markPending() = copy(pending = true)
+    fun markPending(action: Cleanup = Cleanup.REVIEW): Profile {
+        check(!pending)
+        return copy(pending = true, cleanup = action)
+    }
     fun replacement(): Profile {
-        check(pending && slot != null)
-        return copy(id = UUID.randomUUID().toString(), pending = false, protectedAccess = false)
+        check(pending && slot != null && cleanup != Cleanup.DELETE)
+        return copy(id = UUID.randomUUID().toString(), pending = false, cleanup = Cleanup.REVIEW)
     }
 }
 
@@ -50,6 +57,12 @@ val MONITOR_MIGRATION = object : Migration(2, 3) {
     }
 }
 
+val CLEANUP_MIGRATION = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Profile ADD COLUMN cleanup TEXT NOT NULL DEFAULT 'REVIEW'")
+    }
+}
+
 @Dao
 abstract class Profiles {
     @Query("SELECT profileId FROM MonitorEntry")
@@ -64,7 +77,8 @@ abstract class Profiles {
     @Transaction
     open suspend fun beginErase(item: Profile) {
         leave(item.id)
-        update(item.markPending().copy(protectedAccess = false))
+        check(item.pending)
+        update(item)
     }
 
     @Query("SELECT * FROM Profile ORDER BY slot")
@@ -133,7 +147,7 @@ fun initialProfile(slot: Int, previous: List<Profile>): Profile {
             if (slot == 0) "glasses" else "astronaut")
 }
 
-@Database(entities = [Profile::class, ProfileGroup::class, MonitorEntry::class], version = 3, exportSchema = false)
+@Database(entities = [Profile::class, ProfileGroup::class, MonitorEntry::class], version = 4, exportSchema = false)
 abstract class ProfileDatabase : RoomDatabase() {
     abstract fun profiles(): Profiles
 }

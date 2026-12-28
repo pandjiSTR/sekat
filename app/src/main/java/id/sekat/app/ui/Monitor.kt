@@ -41,7 +41,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val activity = LocalActivity.current as MainActivity
     val unlocked = members.filterNot(model::locked).map { it.id }
     val active = model.canRender && !model.busy && model.supported
-    LaunchedEffect(state, ordered, unlocked, active, focus, layout) {
+    LaunchedEffect(state, ordered, unlocked, active, focus, layout, model.openTabs) {
         if (!active) return@LaunchedEffect
         snapshotFlow { state.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
             .distinctUntilChanged().collect { visible ->
@@ -68,6 +68,11 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                     model.preference("monitor", key)
                     scope.launch { state.scrollToItem(0) }
                 }
+            }
+        }
+        if (active && model.monitorFull) {
+            TextButton(onClick = { model.chooseTab = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Kapasitas penuh · Kelola tab", "At capacity · Manage tabs"))
             }
         }
         if (members.isEmpty()) {
@@ -102,12 +107,12 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                                         style = MaterialTheme.typography.titleSmall)
                                     if (!locked) Status(model, tab, item.pinned, item.homepage)
                                 }
-                                if (large && !locked) IconButton(onClick = { model.open(tab) }) {
-                                    Icon(Icons.Default.ArrowForward, tr("Buka", "Open") + " " + item.name)
+                                if (large && !locked) IconAction(tr("Buka", "Open") + " " + item.name, { model.open(tab) }) {
+                                    Icon(Icons.Default.ArrowForward, null)
                                 }
                                 Box {
-                                    IconButton(onClick = { options = true }) {
-                                        Icon(Icons.Default.MoreVert, "Monitor · ${item.name}")
+                                    IconAction("Monitor · ${item.name}", { options = true }) {
+                                        Icon(Icons.Default.MoreVert, null)
                                     }
                                     DropdownMenu(options, { options = false }) {
                                         if (!locked) {

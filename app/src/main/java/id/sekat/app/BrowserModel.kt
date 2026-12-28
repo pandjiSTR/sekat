@@ -92,6 +92,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         private set
     var paused by mutableStateOf(false)
         private set
+    var monitorFull by mutableStateOf(false)
+        private set
     var focusId by mutableStateOf<String?>(null)
         private set
     var previews by mutableStateOf(emptyMap<Tab, Display>())
@@ -218,6 +220,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
     }
 
     private fun stopWatching(tabs: Set<Tab> = previews.keys) {
+        monitorFull = false
         for (tab in tabs) {
             sessions.unwatch(tab)
             previews[tab]?.page?.deactivate()
@@ -234,7 +237,11 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             try {
                 val ticket = sessions.watch(tab) {
                     create(tab, null, rows.value.single { it.id == tab.profileId }.homepage)
-                } ?: continue
+                }
+                if (ticket == null) {
+                    if (sessions.full) monitorFull = true
+                    continue
+                }
                 val page = checkNotNull(sessions[tab])
                 page.activate()
                 previews = previews + (tab to Display(ticket, page, false))
@@ -305,7 +312,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         val pending = loaded.first.filter { it.pending }
         if (pending.isNotEmpty()) {
             engineSupport = capabilities.await()
-            if (supported) pending.forEach { clearContext(it) }
+            if (supported) {
+                pending.forEach { clearContext(it) }
+                return@coroutineScope dao.all() to dao.monitored()
+            }
         }
         loaded
     }
@@ -315,7 +325,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         // and site data belong to the old engine and must never be processed by ProfileStore.
         val previous = if (app.getDatabasePath("profiles.db").exists()) {
             val old = Room.databaseBuilder(app, ProfileDatabase::class.java, "profiles.db")
-                .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
+                .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION, CLEANUP_MIGRATION).build()
             try { old.profiles().all() } finally { old.close() }
         } else emptyList()
         return dao.initialize(previous)
@@ -345,12 +355,13 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         if (ids.isNotEmpty()) write { dao.pin(ids.filter(::available), enabled) }
     }
 
-    fun erase(profile: Profile) {
-        if (!supported || !available(profile.id)) return
+    fun erase(profile: Profile, action: Cleanup) {
+        if (!supported || !available(profile.id) || profile !in rows.value || action == Cleanup.REVIEW) return
         write {
-            val pending = profile.markPending()
-            dao.beginErase(profile)
+            val pending = profile.markPending(action)
+            dao.beginErase(pending)
             rows.value = rows.value.map { if (it.id == profile.id) pending else it }
+            unlocked = unlocked - profile.id
             if (screen?.ticket?.tab?.profileId == profile.id) dashboard()
             if (expanded == profile.id) expanded = null
             clearContext(pending)
@@ -368,7 +379,11 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         try {
             requests.awaitCancellation(profile.id)
             check(engine.clear(Tab(profile.id)))
-            cleared = cleared + profile.id
+            when (profile.cleanup) {
+                Cleanup.RESET -> dao.save(listOf(profile), creating = false)
+                Cleanup.DELETE -> dao.discard(profile)
+                Cleanup.REVIEW -> cleared = cleared + profile.id
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -492,10 +507,20 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             revision++
             report(tr("Sesi dihentikan oleh mesin browser. Buka kembali profil.", "The browser stopped this session. Reopen the profile."))
         }
-        release(page.tab)
+        release(page.tab, forced = true)
     }
 
-    fun release(tab: Tab) {
+    fun hasChildren(tab: Tab): Boolean {
+        openTabs
+        return sessions.hasChildren(tab)
+    }
+
+    fun release(tab: Tab, forced: Boolean = false) {
+        if (!forced && sessions.hasChildren(tab)) {
+            chooseTab = true
+            report(tr("Tutup tab anak terlebih dahulu.", "Close the child tabs first."))
+            return
+        }
         val wasShown = screen?.ticket?.tab == tab
         val parent = sessions[tab]?.opener
         if (wasShown) {

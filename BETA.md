@@ -13,8 +13,9 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 
 | Lingkup | Bukti yang diperlukan |
 |---|---|
-| JVM | 28 kasus, termasuk kapasitas, timeout, pin, batas cache, tekanan memori, penguncian dan callback terlambat. |
-| AVD debug | Empat belas tahap pada satu instalasi. Uji dua frame berbeda pada origin sintetis, tiga tata letak, fokus, jeda, fullscreen, kembali, keluarkan tanpa menghapus data, preferensi, proteksi frame, pemblokiran setelah restart, pemulihan Activity dan akses dashboard dengan teks 200%. |
+| JVM | 32 kasus, termasuk kapasitas, rantai tab pembuka, reset dengan kunci, timeout, pin, batas cache, tekanan memori dan callback terlambat. |
+| AVD debug | 19 tahap pada satu instalasi. Uji penyimpanan A/B, tautan ke tab anak, pemulihan draf, penghapusan, Monitor, tekanan RAM, 50 konteks sebelum dan sesudah restart, pemulihan Activity dan teks 200%. |
+| Privasi APK | Periksa manifest release setelah penggabungan dependensi. Validasi izin dan komponen yang diekspor, kebijakan backup, larangan HTTP dan debugging. |
 | AVD pengukuran | Varian benchmark mewarisi release dengan kunci debug sementara. Sepuluh durasi dari awal proses hingga frame daftar siap, sepuluh perpindahan sampai callback visual WebView, statistik deadline serta penjumlahan PSS aplikasi dan proses WebView terisolasi pada AVD khusus. |
 | Beban | 1, 3, 5 dokumen dari halaman uji sama selama 20 detik tiap skenario. Uji semua tiket masih hidup sesudah interval. Batas normal tiga, varian pengukuran lima. Estimasi baterai UID dari Android dilaporkan bila positif. NA berarti tidak tersedia. |
 
@@ -33,6 +34,26 @@ Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 
 AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. Catat jumlah inti host, renderer aktual, waktu Activity, data dan komposisi sebelum commit frame dashboard. Setelah sepuluh ekspansi dan sepuluh pembukaan fullscreen, ukur sepuluh pergerakan satu kotak Android dalam jendela yang sama. Laporkan durasi dan keterlambatan asli tanpa mengurangi hasil dengan biaya pembanding.
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
+
+## Verifikasi 29 Desember 2026 · b315fa4
+
+[Android](https://github.com/pandjiSTR/sekat/actions/runs/52333179209) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52333179196) lulus. Lima artifact mengacu ke SHA main. API 36 x86_64, WebView 133.0.6943.137, empat inti host, dua inti AVD, RAM 3072 MiB. Pengukuran memakai sepuluh sampel per kondisi. P95 adalah nilai maksimum dari sepuluh sampel. Skala animasi 1 pada benchmark. Angka di bawah mencakup peluncuran pertama.
+
+| Renderer | Biasa median / p95 ms | ART median / p95 ms | Hangat median / p95 ms | Terlambat ekspansi | Fullscreen | Satu View |
+|---|---:|---:|---:|---:|---:|---:|
+| SwiftShader | 1937,5 / 2847 | 1783,5 / 2013 | 236 / 280 | 95/98 | 83/85 | 100/137 |
+| ANGLE SwiftShader | 1707,5 / 2318 | 1490,5 / 1781 | 221,5 / 266 | 88/90 | 82/82 | 87/97 |
+
+| Sampel p95 | Proses hingga Activity | Hingga data siap | Hingga komposisi | Hingga commit frame |
+|---|---:|---:|---:|---:|
+| SwiftShader biasa | 857 ms | 538 ms | 24 ms | 1428 ms |
+| SwiftShader ART | 34 ms | 739 ms | 72 ms | 1168 ms |
+| ANGLE biasa | 214 ms | 1562 ms | 122 ms | 420 ms |
+| ANGLE ART | 241 ms | 14 ms | 1205 ms | 321 ms |
+
+Setiap baris menjumlahkan empat interval berurutan dari peluncuran yang sama. Interval mencakup waktu menunggu penjadwalan. Pindah sesi memenuhi 350 ms pada kedua renderer. Pada 1, 3 dan 5 sesi, usia frame Live tertua setelah 20 detik berturut-turut 471/792/551 ms di SwiftShader dan 259/815/272 ms di ANGLE.
+
+Dibanding 1ddab81, p95 instalasi biasa membaik 826 ms di ANGLE dan memburuk 1060 ms di SwiftShader. Proporsi frame ekspansi terlambat di ANGLE turun dari 100% ke 97,8%, fullscreen masih 100%. Di SwiftShader kedua proporsi meningkat, demikian juga pembanding satu View. Perubahan beban antar-runner membatasi kesimpulan sebab akibat. Target startup 1500 ms dan kelancaran belum terbukti. Langkah berikutnya adalah mengukur release di HP kelas menengah dengan trace CPU, RenderThread dan GPU, serta memeriksa TalkBack, rotasi, autentikasi dan login nyata sebelum distribusi.
 
 ## Hasil optimasi 28 Desember 2026 · 1ddab81
 

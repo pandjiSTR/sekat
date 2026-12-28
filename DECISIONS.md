@@ -155,6 +155,14 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Gunakan satu nilai animasi 280 ms untuk ketinggian area pratinjau dan rotasi panah. Saat kartu ditutup, lepaskan konten segera dan simpan tinggi terakhir selama animasi. Setelah [pengujian 1ddab81](https://github.com/pandjiSTR/sekat/actions/runs/52330525374), tampilkan rincian satu sampel p95 per instalasi, termasuk waktu sebelum Activity. Pertahankan sepuluh sampel, awal proses, batas waktu PRD dan pembanding grafis. Pisahkan keberhasilan menjalankan tes dari pencapaian target waktu.
 
+## D25 · Pilihan penghapusan dan pemulihan
+
+29 Desember 2026. Room v4 menyimpan pilihan RESET atau DELETE dalam baris pending sebelum menghentikan sesi. Setelah UUID hilang dari WebView, RESET mengganti UUID dalam transaksi dan mempertahankan konfigurasi serta proteksi. DELETE membuang metadata. Kedua tindakan menghapus keanggotaan Monitor. Operasi lama memakai REVIEW untuk mempertahankan keputusan manual. Jangan membuka kembali UUID lama bila proses terputus. Pembersihan disk WebView dapat berlanjut setelah konfirmasi.
+
+## D26 · Validasi lintas fase
+
+29 Desember 2026. Lindungi rantai pembuka tab aktif saat memori menipis. Uji tautan HTTPS yang dikonfirmasi pengguna, pengembalian draf dan penolakan tab keempat. Uji cookie sintetis 50 profil satu per satu, kemudian baca dalam urutan terbalik di proses baru. Uji ini menambah cakupan dua akun pada origin yang sama. Periksa manifest hasil penggabungan pada APK release tanpa menyimpan kunci produksi atau mengunggah APK release.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

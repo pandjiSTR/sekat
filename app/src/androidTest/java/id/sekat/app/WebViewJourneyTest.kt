@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.view.FrameMetrics
 import android.view.Window
+import android.view.MotionEvent
 import android.os.SystemClock
 import android.webkit.*
 import androidx.compose.ui.test.*
@@ -28,6 +29,9 @@ import id.sekat.app.data.ProfileDraft
 import id.sekat.app.data.ProfileDatabase
 import id.sekat.app.data.PROFILE_MIGRATION
 import id.sekat.app.data.MONITOR_MIGRATION
+import id.sekat.app.data.CLEANUP_MIGRATION
+import id.sekat.app.data.Cleanup
+import id.sekat.app.browser.BrowserEngine
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -295,6 +299,63 @@ class WebViewJourneyTest {
         check(profile(0).id == a.id)
     }
 
+    @Test fun linkTabsAndBack() {
+        val owner = profile(0)
+        val first = load(owner)
+        val parent = Tab(owner.id)
+        js(first, """(() => {
+            const draft = document.createElement('textarea');
+            draft.id = 'draft'; draft.value = 'still here'; document.body.append(draft);
+            const anchor = document.createElement('a');
+            anchor.href = '/child'; anchor.target = '_blank'; anchor.innerText = 'open';
+            anchor.style.cssText = 'position:fixed;inset:0;display:block;z-index:10;background:white';
+            document.body.append(anchor);
+        })()""")
+        val drawn = CountDownLatch(1)
+        main {
+            first.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) { drawn.countDown() }
+            })
+        }
+        check(drawn.await(15, TimeUnit.SECONDS))
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int) = main {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                first.width / 2f, first.height / 2f, 0)
+            try { first.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        touch(MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(100)
+        touch(MotionEvent.ACTION_UP)
+        await { model.requests.pending?.page?.session === first }
+        check(main { model.openTabs == listOf(parent) })
+        text("Lanjutkan")
+        await {
+            val page = model.screen?.page
+            page?.opener == parent && (page.session.url == "$origin/child" || page.session.originalUrl == "$origin/child")
+        }
+        main {
+            val child = checkNotNull(model.screen).page
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            check(WebViewCompat.getProfile(child.session).name == owner.id)
+            check(model.hasChildren(parent))
+            model.openTab(owner.id)
+            check(model.openTabs.size == 3 && model.screen?.page?.opener == child.tab)
+            model.openTab(owner.id)
+            check(model.chooseTab && model.openTabs.size == 3)
+        }
+        text("Selesai")
+        main {
+            model.back()
+            check(model.screen?.page?.opener == parent)
+            model.back()
+            check(model.screen?.page?.session === first && model.openTabs == listOf(parent))
+        }
+        await { first.isAttachedToWindow }
+        check(js(first, "document.getElementById('draft').value === 'still here'") == "true")
+        storage(first, "A")
+    }
+
     @Test fun restartAndErase() {
         val a = profile(0)
         check(a.name == "A baru")
@@ -314,7 +375,8 @@ class WebViewJourneyTest {
         icon("Menu ${a.name}")
         text("Hapus data profil")
         text("Hapus data")
-        await { !model.busy && profile(0).pending }
+        await { !model.busy && (profile(0).pending || profile(0).id != a.id) }
+        File(ui.activity.cacheDir, "retired-profile").writeText(a.id)
         main {
             check(model.snapshot(Tab(a.id)) == null)
             check(model.openTabs.none { it.profileId == a.id })
@@ -342,7 +404,7 @@ class WebViewJourneyTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, ProfileDatabase::class.java, name)
-            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION).build()
+            .addMigrations(PROFILE_MIGRATION, MONITOR_MIGRATION, CLEANUP_MIGRATION).build()
         try {
             runBlocking {
                 val dao = db.profiles()
@@ -361,7 +423,7 @@ class WebViewJourneyTest {
 
     @Test fun createBatch() {
         check(model.profiles.value.size == 2)
-        check(main { model.locked(profile(0)) && model.theme == "light" })
+        check(main { !model.locked(profile(0)) })
         icon("Tambah profil")
         text("Banyak")
         icon("Astronaut")
@@ -464,6 +526,10 @@ class WebViewJourneyTest {
         await { !english }
         ui.onNodeWithText("Terang").assertIsDisplayed().performClick()
         await { model.theme == "light" && !english }
+        ui.onNodeWithText("Kurangi gerakan").assertIsOff().performClick()
+        await { model.reduced }
+        ui.onNodeWithText("Kurangi gerakan").assertIsOn()
+        ui.onNodeWithText("Kunci aplikasi").assertIsOff()
         icon("Tutup")
         val a = profile(0)
         val tab = Tab(a.id)
@@ -639,10 +705,12 @@ class WebViewJourneyTest {
         check(main { model.locked(profile(0)) && model.openTabs == listOf(Tab(owner.id)) })
         storage(view, "B")
         icon("Kembali ke profil")
+        ui.onNodeWithTag("profiles").performScrollToIndex(49)
         ui.onNodeWithText(owner.name).assertIsDisplayed()
     }
 
     @Test fun largeTextDashboard() {
+        check(model.theme == "light" && model.reduced)
         check(main { ui.activity.resources.configuration.fontScale >= 1.99f })
         check(model.profiles.value.size == 50)
         val minimum = main { 48f * ui.activity.resources.displayMetrics.density }
@@ -665,23 +733,87 @@ class WebViewJourneyTest {
     }
 
     @Test fun replaceAndVerify() {
-        val old = profile(0)
-        check(old.pending)
+        val oldId = File(ui.activity.cacheDir, "retired-profile").readText()
         main {
-            check(old.id in model.cleared)
             check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
-            check(old.id !in ProfileStore.getInstance().allProfileNames)
+            check(oldId !in ProfileStore.getInstance().allProfileNames)
         }
-        text("Buat profil pengganti")
-        text("Buat profil")
-        await { !model.busy && !profile(0).pending }
         val fresh = profile(0)
-        check(fresh.id != old.id && fresh.name == old.name)
+        check(!fresh.pending && fresh.id != oldId && fresh.name == "A baru" && fresh.groupName == "Pribadi")
         val first = load(fresh)
         storage(first, null)
         worker(first, null)
         val second = load(profile(1))
         storage(second, "B")
         worker(second, "B")
+    }
+
+    @Test fun removeProfile() {
+        main { check(model.save(null, ProfileDraft("Sementara", "chef"))) }
+        await { !model.busy && model.profiles.value.size == 3 }
+        val temporary = profile(2)
+        icon("Menu Sementara")
+        text("Hapus profil")
+        text("Batal")
+        check(profile(2) == temporary)
+        icon("Menu Sementara")
+        text("Hapus profil")
+        text("Hapus profil")
+        await { !model.busy && model.profiles.value.size == 2 }
+        check(model.profiles.value.none { it.id == temporary.id })
+        storage(load(profile(1)), "B")
+    }
+
+    @Test fun memoryPressure() {
+        val a = profile(0)
+        val b = profile(1)
+        load(a)
+        val second = load(b)
+        main { model.showMonitor(true) }
+        await { model.snapshot(Tab(a.id)) != null && model.previews.isNotEmpty() }
+        main {
+            model.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+            check(model.paused && model.previews.isEmpty() && model.openTabs.isEmpty())
+            check(model.snapshot(Tab(a.id)) == null && model.snapshot(Tab(b.id)) == null)
+            model.showMonitor(false)
+        }
+        val restored = load(b)
+        check(restored !== second)
+        storage(restored, "B")
+    }
+
+    @Test fun seedFiftyContexts() = inspectContexts(write = true)
+    @Test fun verifyFiftyContexts() = inspectContexts(write = false)
+
+    private fun inspectContexts(write: Boolean) {
+        val rows = model.profiles.value
+        check(rows.size == 50 && rows.none(model::locked))
+        val engine = BrowserEngine()
+        val context = ui.activity.applicationContext
+        for (row in if (write) rows else rows.reversed()) {
+            val view = main { engine.create(Tab(row.id), android.content.MutableContextWrapper(context)) }
+            try {
+                val cookies = main {
+                    check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+                    WebViewCompat.getProfile(view).cookieManager
+                }
+                val marker = "sekat_slot=${row.slot}"
+                fun markers() = main {
+                    cookies.getCookie(origin).orEmpty().split(';').map { it.trim() }
+                        .filter { it.startsWith("sekat_slot=") }
+                }
+                if (write) {
+                    check(markers().isEmpty())
+                    val saved = CompletableFuture<Boolean>()
+                    main { cookies.setCookie(origin, "$marker; Path=/; Secure; Max-Age=86400") { saved.complete(it) } }
+                    check(saved.get(10, TimeUnit.SECONDS))
+                    main { cookies.flush() }
+                }
+                check(markers() == listOf(marker)) { "Unexpected profile storage at slot ${row.slot}" }
+            } finally {
+                main { view.destroy() }
+            }
+        }
+        check(main { model.openTabs.isEmpty() })
     }
 }

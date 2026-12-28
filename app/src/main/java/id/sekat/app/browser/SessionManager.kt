@@ -104,6 +104,7 @@ class SessionManager<T : Any>(
         if (previews.remove(tab) != null) slots[tab]?.lastUse = now()
     }
     fun isPinned(tab: Tab) = tab in pins
+    fun hasChildren(tab: Tab) = tab in parents.values
     fun pin(tab: Tab, enabled: Boolean) {
         if (enabled && tab.profileId !in blocked) pins.add(tab) else pins.remove(tab)
     }
@@ -144,6 +145,7 @@ class SessionManager<T : Any>(
         unwatch(tab)
         if (current?.tab == tab) leave()
         parents.remove(tab)?.let { slots[it]?.lastUse = now() }
+        parents.entries.removeAll { it.value == tab }
         slots.remove(tab)?.let { dispose(it.value) }
     }
 
@@ -159,7 +161,8 @@ class SessionManager<T : Any>(
 
     fun trim(pressure: Boolean = false) {
         val time = now()
-        tabs.filter { it != current?.tab && (pressure ||
+        val path = generateSequence(current?.tab) { parents[it] }.toSet()
+        tabs.filter { it !in path && (pressure ||
             (it !in previews && it !in pins && it !in parents.values && time - slots.getValue(it).lastUse >= STANDBY_MS))
         }.forEach(::release)
     }

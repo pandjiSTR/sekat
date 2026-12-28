@@ -63,9 +63,15 @@ jobs:
                        for case in cases)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"- SessionManagerTest {passed}/{len(cases)} passed", file=summary)
-          if passed < 28 or passed != len(cases):
-              raise SystemExit("All 28 session, monitor and profile tests must run successfully.")
+          if passed < 32 or passed != len(cases):
+              raise SystemExit("All 32 session, monitor and profile tests must run successfully.")
           PY
+      - name: Check packaged release privacy settings
+        run: |
+          apks=(app/build/outputs/apk/release/*.apk)
+          test "${#apks[@]}" -eq 1
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "${apks[0]}" > "$RUNNER_TEMP/release.xml"
+          python3 .github/scripts/release_manifest.py "$RUNNER_TEMP/release.xml"
       - name: Save test and lint reports
         if: always()
         uses: actions/upload-artifact@v7

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import id.sekat.app.BrowserModel
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
+import id.sekat.app.data.Cleanup
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
@@ -312,7 +313,7 @@ private fun ProfileCard(
     val expanded = model.expanded == profile.id
     val activity = LocalActivity.current as MainActivity
     val pinned = profile.pinned
-    if (model.locked(profile)) {
+    if (model.locked(profile) && !profile.pending) {
         Surface(shape = cardShape) {
             Column(Modifier.padding(16.dp)) {
                 ProfileAvatar(profile.avatarKey)
@@ -326,7 +327,7 @@ private fun ProfileCard(
     }
     val available = model.engineSupport != false && !model.busy && !profile.pending
     var menu by remember { mutableStateOf(false) }
-    var erase by remember { mutableStateOf(false) }
+    var erase by remember { mutableStateOf<Cleanup?>(null) }
 
     val motion = remember(tab) { PreviewMotion(expanded) }
     Surface(shape = cardShape,
@@ -368,6 +369,8 @@ private fun ProfileCard(
                             Icon(Icons.Default.MoreVert, null)
                         }
                         if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(tr("Pilih beberapa profil", "Select multiple profiles")) },
+                                onClick = { menu = false; toggle() })
                             DropdownMenuItem(text = { Text(tr("Edit profil", "Edit profile")) }, onClick = {
                                 menu = false
                                 edit()
@@ -393,7 +396,10 @@ private fun ProfileCard(
                                     onClick = { menu = false; model.release(tab) })
                             }
                             DropdownMenuItem(enabled = model.supported, text = { Text(tr("Hapus data profil", "Clear profile data")) },
-                                onClick = { menu = false; erase = true })
+                                onClick = { menu = false; erase = Cleanup.RESET })
+                            DropdownMenuItem(enabled = model.supported, text = {
+                                Text(tr("Hapus profil", "Delete profile"), color = MaterialTheme.colorScheme.error)
+                            }, onClick = { menu = false; erase = Cleanup.DELETE })
                         }
                     }
                 }
@@ -449,15 +455,24 @@ private fun ProfileCard(
         }
     }
 
-    if (erase) AlertDialog(
-        onDismissRequest = { erase = false },
-        title = { Text(tr("Hapus data ${profile.identity()}?", "Clear data for ${profile.identity()}?")) },
-        text = { Text(tr("Semua tab profil ini akan ditutup. Data situs WebView profil ini akan dihapus dan profil lama tidak dapat dibuka lagi.", "All tabs in this profile will close. WebView site data will be deleted and the old profile will be inaccessible.")) },
-        confirmButton = {
-            TextButton(onClick = { erase = false; model.erase(profile) }) { Text(tr("Hapus data", "Clear data")) }
-        },
-        dismissButton = { TextButton(onClick = { erase = false }) { Text(tr("Batal", "Cancel")) } },
-    )
+    erase?.let { action ->
+        val delete = action == Cleanup.DELETE
+        AlertDialog(
+            onDismissRequest = { erase = null },
+            title = { Text(if (delete) tr("Hapus profil ${profile.identity()}?", "Delete profile ${profile.identity()}?")
+                else tr("Hapus data ${profile.identity()}?", "Clear data for ${profile.identity()}?")) },
+            text = { Text(if (delete) tr("Profil, tab, data situs, dan entri Monitor akan dihapus permanen.",
+                "The profile, tabs, site data and Monitor entry will be permanently deleted.")
+                else tr("Tab ditutup, data situs dihapus, dan profil keluar dari Monitor. Nama, avatar, grup, beranda, pin, dan kunci tetap tersimpan.",
+                    "Tabs close, site data is cleared and the profile leaves Monitor. Name, avatar, group, homepage, pin and lock are kept.")) },
+            confirmButton = {
+                TextButton(enabled = !model.busy, onClick = { erase = null; model.erase(profile, action) }) {
+                    Text(if (delete) tr("Hapus profil", "Delete profile") else tr("Hapus data", "Clear data"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { erase = null }) { Text(tr("Batal", "Cancel")) } },
+        )
+    }
 
 }
 
@@ -498,7 +513,7 @@ internal fun SettingsButton(settings: () -> Unit) {
 }
 
 @Composable
-private fun IconAction(label: String, action: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+internal fun IconAction(label: String, action: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
     Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
         .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {

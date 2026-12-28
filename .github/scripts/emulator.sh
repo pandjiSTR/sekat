@@ -145,6 +145,7 @@ for shot in dashboard preview; do
   adb exec-out run-as "$package" cat "cache/$shot.png" > "evidence/$shot.png"
   file "evidence/$shot.png" | grep -q 'PNG image data'
 done
+exercise linkTabsAndBack
 failed=0
 exercise serviceWorkers || failed=1
 permission=android.permission.ACCESS_COARSE_LOCATION
@@ -178,17 +179,21 @@ exercise locationRevoked || failed=1
 test "$failed" = 0
 exercise restartAndErase
 exercise replaceAndVerify
+exercise removeProfile
 exercise migrateProfileMetadata
 exercise monitorJourney
 adb exec-out run-as "$package" cat cache/monitor.png > evidence/monitor.png
 file evidence/monitor.png | grep -q 'PNG image data'
-exercise appearanceAndPrivacy
-exercise recreateActiveBrowser
+exercise memoryPressure
 exercise createBatch
 exercise restoreFifty
+exercise seedFiftyContexts
+exercise verifyFiftyContexts
+exercise appearanceAndPrivacy
+exercise recreateActiveBrowser
 adb shell am force-stop "$package"
 adb shell settings put system font_scale 2.0
 exercise largeTextDashboard
 adb exec-out run-as "$package" cat cache/large-text.png > evidence/large-text.png
 file evidence/large-text.png | grep -q 'PNG image data'
-report "- Fourteen instrumentation runs passed on the same installation."
+report "- Nineteen instrumentation runs passed on the same installation."

@@ -1,6 +1,7 @@
 package id.sekat.app.browser
 
 import id.sekat.app.data.Profile
+import id.sekat.app.data.Cleanup
 import id.sekat.app.data.ProfileDraft
 import id.sekat.app.data.initialProfile
 import java.util.UUID
@@ -14,6 +15,45 @@ class SessionManagerTest {
     private val closed = mutableListOf<Tab>()
     private fun owner(capacity: Int = 3) =
         SessionManager<Tab>({ time }, capacity) { closed.add(it) }
+
+    @Test fun resetRetainsProtectionButRotatesIdentity() {
+        val old = Profile(a.profileId, 0, "A", "chef", pinned = true, protectedAccess = true, groupName = "Team")
+        val next = old.markPending(Cleanup.RESET).replacement()
+        assertNotEquals(old.id, next.id)
+        assertEquals(old, next.copy(id = old.id))
+    }
+
+    @Test fun deletionCannotBeChangedIntoReset() {
+        val old = Profile(a.profileId, 0, "A", "chef").markPending(Cleanup.DELETE)
+        assertThrows(IllegalStateException::class.java) { old.replacement() }
+        assertThrows(IllegalStateException::class.java) { old.markPending(Cleanup.RESET) }
+    }
+
+    @Test fun pressureKeepsActivePopupPathAndTrimsUnrelatedTab() {
+        val sessions = owner()
+        val child = Tab(a.profileId, "child")
+        sessions.show(b, true) { b }
+        sessions.show(a, true) { a }
+        sessions.show(child, true, a) { child }
+        sessions.trim(pressure = true)
+        assertEquals(listOf(b), closed)
+        assertTrue(sessions.hasChildren(a))
+        sessions.release(child)
+        assertFalse(sessions.hasChildren(a))
+        assertSame(a, sessions.show(a, true) { error("unexpected reload") })
+    }
+
+    @Test fun pressureReleasesInactivePopupTree() {
+        val sessions = owner()
+        val child = Tab(a.profileId, "child")
+        sessions.show(a, true) { a }
+        sessions.show(child, true, a) { child }
+        sessions.leave()
+        sessions.trim(pressure = true)
+        assertTrue(sessions.tabs.isEmpty())
+        assertFalse(sessions.hasChildren(a))
+        assertEquals(setOf(a, child), closed.toSet())
+    }
 
     @Test fun parallelMonitorFramesRequireTheirOwnActiveTicket() {
         val owner = owner()

@@ -80,7 +80,7 @@ Gunakan satu origin HTTPS uji yang dikuasai tim dan mendukung penulisan, pembaca
 | Edit identitas | Batal dan simpan perubahan nama serta avatar. Periksa daftar, browser dan pemilih setelah restart tanpa pergantian akun. | Belum diuji | Belum diuji |
 | Hapus A | Batalkan dahulu, lalu konfirmasi saat preview aktif. Periksa seluruh tab dan frame A hilang, B tetap dapat digunakan dan A diblokir sesudah restart. | Belum diuji | Belum diuji |
 | Pembersihan lama | Verifikasi penyelesaian pembersihan penyimpanan konteks lama melalui bukti yang disediakan engine. Pisahkan hasil ini dari pengujian profil baru. | Belum diuji | Belum diuji |
-| Profil pengganti | Setelah profil lama hilang dari daftar WebView, pilih **Buat profil pengganti**. Ubah avatar lalu batalkan. Ulangi dan simpan dengan nama A. Pastikan tidak ada data A lama yang terlihat dan B tetap utuh. | Belum diuji | Belum diuji |
+| Profil pengganti | **Hapus data profil** harus menghasilkan UUID baru setelah WebView menghapus konteks lama. Periksa tampilan dan kunci A tetap ada, data situs A kosong dan B tetap utuh. **Hapus profil** harus menghilangkan kartu. Periksa juga pemulihan permintaan versi lama melalui **Buat profil pengganti**. | Belum diuji | Belum diuji |
 | Gangguan | Putar perangkat, putuskan jaringan, pulihkan, hentikan proses melalui pengaturan HP, buka ulang dan uji tekanan memori. Tidak crash, tidak mengirim ulang formulir atau mencampur akun. | Belum diuji | Belum diuji |
 | Privasi dan aksesibilitas | Uji recent apps, keyboard, TalkBack, font besar, status teks, dua tema sistem dan mask ikon. | Belum diuji | Belum diuji |
 

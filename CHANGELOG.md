@@ -4,6 +4,13 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 29 Desember 2026 · 0.3.0-beta02
+
+- Pisahkan penghapusan data situs dari penghapusan profil. Simpan pilihan sampai WebView mengonfirmasi pembersihan dan lanjutkan setelah restart.
+- Lindungi tab pembuka selama tab anak aktif. Tampilkan tab aktif dan sediakan pengelolaan tab saat kapasitas Monitor penuh.
+- Tambahkan pilihan multi-select di menu kartu, label sakelar Pengaturan dan area sentuh 48 dp di Monitor.
+- Tambahkan tes tautan, draf, kapasitas, tekanan memori, 50 konteks dan pemeriksaan manifest APK release.
+
 ### 28 Desember 2026 · Startup dan pengukuran grafis
 
 - Mulai akses penyimpanan lebih awal, bagikan satu koneksi Room per proses dan siapkan tema selama pembacaan data.

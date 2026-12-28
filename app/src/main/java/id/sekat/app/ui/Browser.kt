@@ -159,15 +159,20 @@ fun TabDialog(model: BrowserModel, profiles: List<Profile>) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(tr("Menutup tab atau melepas sesi dapat menghilangkan draf. Jika penuh, tutup satu tab lalu coba lagi.", "Closing a tab or releasing a session can discard a draft. If full, close a tab and try again."))
-                model.openTabs.forEachIndexed { index, tab ->
-                    val profile = profiles.find { it.id == tab.profileId && !it.pending } ?: return@forEachIndexed
+                model.openTabs.forEach { tab ->
+                    val profile = profiles.find { it.id == tab.profileId && !it.pending } ?: return@forEach
+                    val index = model.openTabs.filter { !it.main && it.profileId == tab.profileId }.indexOf(tab) + 1
+                    val parent = model.hasChildren(tab)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(36.dp))
                         TextButton(onClick = { model.chooseTab = false; model.open(tab) }, modifier = Modifier.weight(1f)) {
                             Text(listOf(profile.name, profile.groupName,
-                                if (tab.main) tr("Utama", "Main") else "Tab ${index + 1}").filter { it.isNotEmpty() }.joinToString(" · "))
+                                if (tab.main) tr("Utama", "Main") else "Tab $index",
+                                if (model.screen?.ticket?.tab == tab) tr("Aktif", "Active") else "",
+                                if (parent) tr("Tutup tab anak dahulu", "Close child tabs first") else ""
+                            ).filter { it.isNotEmpty() }.joinToString(" · "))
                         }
-                        TextButton(onClick = { model.chooseTab = false; model.release(tab) }) {
+                        TextButton(enabled = !parent, onClick = { model.chooseTab = false; model.release(tab) }) {
                             Text(if (tab.main) tr("Lepas", "Release") else tr("Tutup", "Close"))
                         }
                     }
