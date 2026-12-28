@@ -544,7 +544,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                 override fun onComplete(requestId: Long) {
                     try {
                         if (!valid() || view.width <= 0 || view.height <= 0) return
-                        val scale = minOf(1f, 640f / view.width, 1280f / view.height)
+                        val thumbnail = !display.fullscreen && monitoring &&
+                            view.height < 180 * view.resources.displayMetrics.density
+                        val maxWidth = if (thumbnail) 320f else 640f
+                        val scale = minOf(1f, maxWidth / view.width, (2 * maxWidth) / view.height)
                         val bitmap = createBitmap(
                             (view.width * scale).toInt().coerceAtLeast(1),
                             (view.height * scale).toInt().coerceAtLeast(1),

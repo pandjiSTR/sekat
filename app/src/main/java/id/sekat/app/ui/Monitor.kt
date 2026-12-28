@@ -50,27 +50,11 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                 model.watchVisible(candidates)
             }
     }
-    var tick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(active) {
-        while (active) {
-            tick = SystemClock.elapsedRealtime()
-            delay(1000)
-        }
-    }
-    var live = 0
-    var snapshots = 0
-    for (member in members) {
-        val tab = Tab(member.id)
-        val frame = model.snapshot(tab) ?: continue
-        if (frame.liveFor(model.preview(tab)?.ticket, maxOf(tick, frame.capturedAt)) > 0) live++
-        else snapshots++
-    }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Monitor", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                Text("$live Live · $snapshots Snapshot · ${members.size} " + tr("profil", "profiles"),
-                    style = MaterialTheme.typography.bodySmall)
+                MonitorCounts(model, members, active)
             }
             if (members.isNotEmpty()) TextButton(onClick = { model.pause(!model.paused) }) {
                 Text(if (model.paused) tr("Lanjutkan", "Resume") else tr("Jeda", "Pause"))
@@ -159,4 +143,25 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
             Text(tr("Kembali ke profil", "Back to profiles"))
         }
     }
+}
+
+@Composable
+private fun MonitorCounts(model: BrowserModel, members: List<Profile>, active: Boolean) {
+    var tick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    if (active) LaunchedEffect(Unit) {
+        while (true) {
+            tick = SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    var live = 0
+    var snapshots = 0
+    for (member in members) {
+        val tab = Tab(member.id)
+        val frame = model.snapshot(tab) ?: continue
+        if (frame.liveFor(model.preview(tab)?.ticket, maxOf(tick, frame.capturedAt)) > 0) live++
+        else snapshots++
+    }
+    Text("$live Live · $snapshots Snapshot · ${members.size} " + tr("profil", "profiles"),
+        style = MaterialTheme.typography.bodySmall)
 }

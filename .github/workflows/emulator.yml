@@ -25,7 +25,7 @@ jobs:
           - variant: benchmark
             gpu: swiftshader
           - variant: benchmark
-            gpu: lavapipe
+            gpu: swangle
     env:
       VARIANT: ${{ matrix.variant }}
       EMULATOR_GPU: ${{ matrix.gpu }}
@@ -60,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Sekat-${{ matrix.variant }}-API36${{ matrix.gpu == 'lavapipe' && '-lavapipe' || '' }}
+          name: Sekat-${{ matrix.variant }}-API36${{ matrix.gpu == 'swangle' && '-swangle' || '' }}
           path: |
             evidence/report.md
             evidence/dashboard.png

@@ -26,7 +26,7 @@ Bandingkan dua instalasi bersih dari varian startup dengan R8. Ukur masing-masin
 
 ### Perbandingan renderer emulator
 
-Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 6. Pertahankan skala animasi 1 dan periode tenang 30 detik setelah boot. Catat nama renderer GLES aktual dari SurfaceFlinger, resolusi dan densitas. Bandingkan SwiftShader dengan Lavapipe pada SHA yang sama, termasuk semua sampel pertama. Angka dari runner berbeda dapat dipengaruhi beban host. Durasi UI menggabungkan animasi, pengukuran, tata letak dan draw. Waktu GPU dan swap dapat tumpang tindih dengan tahap lain. Ukur setiap tahap secara terpisah.
+Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 6. Pertahankan skala animasi 1 dan periode tenang 30 detik setelah boot. Catat nama renderer GLES aktual dari SurfaceFlinger, resolusi dan densitas. Bandingkan SwiftShader dengan SwiftShader melalui ANGLE pada SHA yang sama, termasuk semua sampel pertama. Permintaan Lavapipe pada f87869a ternyata menghasilkan ANGLE SwiftShader, sehingga gunakan mode swangle secara eksplisit. Angka dari runner berbeda dapat dipengaruhi beban host. Durasi UI menggabungkan animasi, pengukuran, tata letak dan draw. Waktu GPU dan swap dapat tumpang tindih dengan tahap lain. Ukur setiap tahap secara terpisah.
 
 ## Hasil 28 Desember 2026
 

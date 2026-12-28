@@ -454,13 +454,15 @@ class WebViewJourneyTest {
         check(main { ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 })
         icon("Pengaturan")
         text("Gelap")
+        await { model.theme == "dark" }
         text("English")
         await { model.theme == "dark" && english }
         icon("Close")
         ui.onAllNodesWithText("Profiles")[0].assertIsDisplayed()
         icon("Settings")
         text("Indonesia")
-        text("Terang")
+        await { !english }
+        ui.onNodeWithText("Terang").assertIsDisplayed().performClick()
         await { model.theme == "light" && !english }
         icon("Tutup")
         val a = profile(0)

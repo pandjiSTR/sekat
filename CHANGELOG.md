@@ -9,6 +9,7 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 - Hilangkan logo dan nama aplikasi dari kiri atas Profil dan Monitor. Pindahkan tombol ke baris judul.
 - Paralelkan pemuatan awal, sederhanakan daftar pendek, gunakan kembali wadah WebView dan tunda capture selama transisi.
 - Tambahkan R8, Baseline Profile, pengukuran startup dengan dan tanpa profil ART serta statistik frame ekspansi dan fullscreen pada CI.
+- Pisahkan pembaruan hitungan Monitor dari tata letak daftar. Sebar pengambilan gambar tiap kartu dan batasi lebar thumbnail kecil menjadi 320 piksel. Pertahankan ambang Live tiga detik.
 
 ### 28 Desember 2026 · Fase 2 dan 3
 

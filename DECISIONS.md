@@ -131,6 +131,10 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 28 Desember 2026. Hasil 9280357 memperlihatkan biaya startup masih tinggi. Revisi D17 agar dashboard dapat digunakan setelah data dan status kunci siap. Periksa kemampuan WebView setelah frame tersebut atau saat permintaan buka pertama. Periksa dahulu jika ada jurnal penghapusan. Tunggu jawaban sebelum membuka halaman, tawarkan pembatalan dan batalkan saat aplikasi terkunci. Tetap tolak pembukaan bila MULTI_PROFILE tidak tersedia. Gunakan frame tersimpan ketika membuka kartu yang sudah memiliki pratinjau.
 
+## D19 · Beban grafis AVD
+
+28 Desember 2026. Jalankan SwiftShader dan ANGLE SwiftShader pada resolusi yang sama, periksa renderer aktual dan ukur beban GPU. Catat waktu startup instalasi biasa dan ART secara terpisah. Kegagalan lima halaman pada f87869a menunjukkan risiko capture serentak. Atur jeda awal berdasarkan tiket, perkecil frame kartu mini dan pertahankan kriteria kesegaran serta jumlah anggota yang diuji. Kapasitas normal tiga halaman.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

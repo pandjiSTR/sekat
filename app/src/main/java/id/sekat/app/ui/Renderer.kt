@@ -78,7 +78,10 @@ fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifie
         var waiting = false
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Do not ask Chromium for a software draw during the transition.
-            if (!model.reduced) delay(if (display.fullscreen) 400L else 300L)
+            if (!display.fullscreen && model.monitoring) {
+                // Spread concurrent readbacks across the refresh interval.
+                delay((display.ticket.generation % model.liveLimit) * 900L / model.liveLimit)
+            } else if (!model.reduced) delay(if (display.fullscreen) 400L else 300L)
             while (true) {
                 if (!waiting && view.getGlobalVisibleRect(bounds)) {
                     waiting = true
