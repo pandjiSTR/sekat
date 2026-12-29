@@ -62,16 +62,18 @@ class MainActivity : ComponentActivity() {
         val app = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
             // Both are process-wide, independent of any browser profile or screen lock.
-            SingletonImageLoader.get(app)
             app.resources.getFont(R.font.plus_jakarta_sans)
+            SingletonImageLoader.get(app)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        // The full-size Compose surface is opaque, including on the first frame.
+        window.setBackgroundDrawable(null)
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (!reported && browser.busy) return false
+                if (!reported && (browser.busy || browser.ready)) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
@@ -89,11 +91,11 @@ class MainActivity : ComponentActivity() {
         val committed = Runnable {
             if (BuildConfig.BUILD_TYPE == "startup" || BuildConfig.BUILD_TYPE == "benchmark") {
                 val elapsed = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} compose_ms=$composeMs ready_ms=$elapsed")
+                val cpu = android.os.Process.getElapsedCpuTime()
+                android.util.Log.i("SekatTiming", "activity_ms=$activityMs data_ms=${model.readyMs} compose_ms=$composeMs cpu_ms=$cpu ready_ms=$elapsed")
             }
             reportFullyDrawn()
             if (!isDestroyed) {
-                window.setBackgroundDrawable(null)
                 model.checkEngine()
             }
         }

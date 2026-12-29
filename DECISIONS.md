@@ -175,6 +175,10 @@ Permintaan versi release menghasilkan 0.3.0 dengan kode 6. Pengemasan hanya dipi
 
 Gunakan skrip yang sama untuk menguji tanda tangan APK dan AAB sementara dan untuk job opsional dengan kunci tetap. Job kedua menunggu keberhasilan pengujian, memeriksa checksum dari job pertama, memakai [environment terproteksi](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) dan tidak menjalankan Gradle. Kunci tetap tidak tersedia di sesi ini. Hindari publikasi dan penggunaan kunci tetap sampai hak distribusi dan akses artifact disetujui.
 
+## D29 · Startup dan transisi Fase 3C
+
+29 Desember 2026. Pada bd5397e waktu hingga data siap dan waktu pengiriman frame sama-sama bervariasi tinggi. Baca profil dan keanggotaan Monitor memakai satu kueri Room di IO, pertahankan pemeriksaan DataStore dan jurnal penghapusan. Jendela memakai satu latar opak dari Compose. Gunakan [overlay visual](https://developer.android.com/reference/android/view/ViewGroupOverlay) sementara selama 350 ms dengan pelepasan saat tampilan berubah. Pisahkan waktu CPU proses dan waktu nyata hingga commit frame. Pertahankan sampel pertama, kontrol satu View dan skala animasi.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

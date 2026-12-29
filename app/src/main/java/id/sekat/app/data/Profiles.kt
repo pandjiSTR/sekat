@@ -63,8 +63,15 @@ val CLEANUP_MIGRATION = object : Migration(3, 4) {
     }
 }
 
+data class DashboardRow(@Embedded val profile: Profile, val monitored: Boolean)
+
 @Dao
 abstract class Profiles {
+    // Only called on Dispatchers.IO. Read both tables from the same SQLite snapshot.
+    @Query("SELECT p.*, (m.profileId IS NOT NULL) AS monitored FROM Profile p " +
+        "LEFT JOIN MonitorEntry m ON m.profileId = p.id ORDER BY p.slot")
+    abstract fun dashboard(): List<DashboardRow>
+
     @Query("SELECT profileId FROM MonitorEntry")
     abstract suspend fun monitored(): List<String>
 

@@ -112,7 +112,7 @@ cold_starts() {
       return 1
     fi
     local stages
-    stages=$(adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+' | tail -1)
+    stages=$(adb logcat -d -s SekatTiming:I | grep -oE 'activity_ms=[0-9]+ data_ms=[0-9]+ compose_ms=[0-9]+ cpu_ms=[0-9]+' | tail -1)
     echo "$key=${timing#*=} $stages" | tee -a "$RUNNER_TEMP/timings"
   done
 }

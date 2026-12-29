@@ -3,6 +3,9 @@ HSPLid/sekat/app/SekatApplication**->**(**)**
 Lid/sekat/app/MainActivity;
 Lid/sekat/app/BrowserModel;
 Lid/sekat/app/data/Profile;
+Lid/sekat/app/data/DashboardRow;
+Lid/sekat/app/data/Profiles_Impl;
+HSPLid/sekat/app/data/Profiles_Impl;->dashboard(**)**
 Lid/sekat/app/ui/SekatAppKt;
 Lid/sekat/app/ui/ProfileAvatarKt;
 Lid/sekat/app/ui/SettingsKt;

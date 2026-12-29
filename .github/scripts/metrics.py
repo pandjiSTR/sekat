@@ -25,7 +25,7 @@ for key in ("plain_ms", "ready_ms", "warm_ms"):
             raise SystemExit(f"Invalid startup milestones for {key}")
         print(f"  - p95 sample intervals (ms) · process to Activity {activity} · "
               f"until data ready {data-activity} · until composition {composition-data} · "
-              f"until frame commit {p95-composition}")
+              f"until frame commit {p95-composition} · process CPU {slowest['cpu_ms']} ms")
 
 frames = next(row for row in rows if "frames" in row)
 print(f"- frames={int(frames['frames'])} missed={int(frames['missed_deadline'])} "

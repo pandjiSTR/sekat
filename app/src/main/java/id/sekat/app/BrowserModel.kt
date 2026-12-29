@@ -307,12 +307,12 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     fun start() = write(startup = true) {}
 
-    private suspend fun initialize() = coroutineScope {
-        val settings = async { stores.takeInitialSettings() }
+    private suspend fun initialize(): Pair<List<Profile>, List<String>> {
+        // Application already started both reads. Avoid another main-thread dispatch.
         val loaded = stores.takeInitialProfiles() ?: withContext(Dispatchers.IO) {
             initialRows() to dao.monitored()
         }
-        val prefs = settings.await()
+        val prefs = stores.takeInitialSettings()
         applyPreferences(prefs)
         gridMode.value = prefs[gridKey] == true
         requiresUnlock = prefs[lockKey] == true
@@ -322,10 +322,10 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
             engineSupport = capabilities.await()
             if (supported) {
                 pending.forEach { clearContext(it) }
-                return@coroutineScope dao.all() to dao.monitored()
+                return dao.all() to dao.monitored()
             }
         }
-        loaded
+        return loaded
     }
 
     private suspend fun initialRows(): List<Profile> {
@@ -486,6 +486,8 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
 
     fun dashboard() {
         cancelOpen()
+        // Closing the whole browser has no expanded card to animate back to.
+        transitionFrom = null
         requests.cancel()
         screen?.page?.deactivate()
         sessions.leave()

@@ -1,7 +1,7 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 29 Desember 2026
-- **Tahap saat ini** — Fase 3B, kandidat 0.3.1 kode 7. Menunggu CI untuk pemeriksaan privasi, pembaruan di tempat dan penandatanganan sementara. Release internal sebelumnya [0.3.0](https://github.com/pandjiSTR/sekat/actions/runs/52469254245/artifacts/18123880040) di SHA `1220291`. Belum ada publikasi.
+- **Tahap saat ini** — Fase 3B, [release internal 0.3.1](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18126224103) kode 7 di SHA `bd5397e`. Android, Emulator dan Release berhasil. Pembaruan dari 0.3.0 diuji dengan dua APK yang ditandatangani ulang bersama di runner. Belum ada publikasi.
 - **Langkah berikutnya** — Verifikasi dua akun dan login Muse.ai, transfer berkas, TalkBack, biometrik, daya dan trace grafis di HP kelas menengah. Gunakan kunci permanen sebelum distribusi. Lihat [BETA.md](BETA.md) dan [PHASE0.md](PHASE0.md).
 
 ## Cara memperbarui
@@ -9,6 +9,8 @@
 Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di atas, checklist terkait, bukti dan hambatan. Tambahkan catatan sesi terbaru di atas riwayat sebelumnya. Gunakan `[x]` hanya untuk hasil yang telah dibuktikan. Biarkan `[ ]` jika masih berjalan, terhambat atau belum diuji. Jelaskan alasannya pada catatan sesi.
 
 ## Status dan penghambat
+
+0.3.1 pada 29 Desember 2026. Pemeriksaan privasi dan retensi pin serta tampilan setelah pembaruan lulus di AVD. Versi internal antar-run memakai kunci berbeda dan tidak dapat saling memperbarui. Job kunci tetap dilewati. Dashboard instalasi biasa masih melebihi target dan frame terlambat masih sering muncul di kedua backend emulator. Sesi hangat p95 memenuhi target pada kedua backend. Lihat [BETA.md](BETA.md).
 
 Review release internal 0.3.0 pada 29 Desember 2026. Perbaikan mencakup pembuangan frame saat logout di tab anak, pemantauan setelah dialog kapasitas, sinkronisasi tes navigasi dan pembersihan resource ikon. Lint debug dan release masing-masing 0 galat dan 10 peringatan terkait versi SDK serta dependensi. Batas performa belum tercapai. Uji terpisah WebView tanpa kunjungan kehilangan 50 dari 50 nama setelah penghentian proses segera. Profil yang membuka dokumen lulus 50/50.
 
@@ -19,7 +21,7 @@ Pada 29 Desember 2026, GitHub Actions memverifikasi Room v4, pemisahan hapus dat
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 32 tes JVM, 22 tahap emulator, dua benchmark, APK, AAB dan dua peluncuran release di 1220291. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
+| CI dan HP | 32 tes JVM, 23 tahap emulator, dua benchmark, APK, AAB dan empat peluncuran 0.3.1 di bd5397e. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -90,7 +92,7 @@ Pada 29 Desember 2026, GitHub Actions memverifikasi Room v4, pemisahan hapus dat
 
 ### Fase 3 · Beta publik
 
-- [ ] 0.3.1 — Uji panel privasi perangkat, pembaruan versi dari 0.3.0 dan verifikasi APK serta AAB sementara di Actions.
+- [x] 0.3.1 bd5397e — Uji panel privasi perangkat, pembaruan versi dari 0.3.0 dan verifikasi APK serta AAB sementara di Actions.
 - [ ] Validasi dengan kunci tetap milik pengelola sesudah persetujuan distribusi dan konfigurasi environment terproteksi.
 
 - [x] 1220291 — Cocokkan SHA tiga workflow dengan main, tinjau lint, checksum serta tanda tangan v3, dan pastikan dashboard serta Pengaturan tampil setelah instalasi dan restart proses release.
@@ -118,6 +120,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 29 Des 2026 · Release 0.3.1 | `bd5397e00edd3e546190eafe3aadec1bc976f65d` / sama | [Android 52477629933](https://github.com/pandjiSTR/sekat/actions/runs/52477629933) · [Emulator 52477630537](https://github.com/pandjiSTR/sekat/actions/runs/52477630537) · [Release 52479317324](https://github.com/pandjiSTR/sekat/actions/runs/52479317324) | Ketiga run berhasil. AVD API 36, RAM 3072 MiB, WebView 133.0.6943.137. 32 tes JVM dan 23 tahap instrumentasi lulus. Lint debug dan release masing-masing 0 galat dan 10 peringatan. APK v3, AAB uji terverifikasi. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18127137356) dan BETA.md mencatat hasil serta keterbatasan. |
 | 29 Des 2026 · Release 0.3.0 | `1220291cb7d5e39f2d9b20aa34c2fc9627047ff5` / sama | [Android 52467776874](https://github.com/pandjiSTR/sekat/actions/runs/52467776874) · [Emulator 52467776834](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) · [Release 52469254245](https://github.com/pandjiSTR/sekat/actions/runs/52469254245) | Tiga run berhasil. APK internal 3.557.032 byte, [APK dan AAB tanpa tanda tangan](https://github.com/pandjiSTR/sekat/actions/runs/52469254245/artifacts/18122866903). AVD API 36, WebView 133.0.6943.137. Angka performa dan keterbatasan di BETA.md. |
 | 29 Des 2026 · 0.3.0 | `db5e8418ab3500a1d758dd57387b038a517156c0` / sama | [Android 52466255003](https://github.com/pandjiSTR/sekat/actions/runs/52466255003) · [Emulator 52466255019](https://github.com/pandjiSTR/sekat/actions/runs/52466255019) | Android lulus, 32 tes JVM, 0 galat dan 11 peringatan. Tes logout lolos pemeriksaan pembuangan pratinjau A dan retensi B, lalu gagal pada navigasi baru di WebView yang digunakan kembali. Perbaikan menunggu commit dan akhir navigasi baru sebelum memeriksa dokumen. |
 | 29 Des 2026 · Beta02 | `bc6c7abdbf4d9e70cc43f9e78d0a5796f4befcb2` / sama | [Android 52369577633](https://github.com/pandjiSTR/sekat/actions/runs/52369577633) · [Emulator 52369577721](https://github.com/pandjiSTR/sekat/actions/runs/52369577721) | Kedua workflow lulus dan lima artifact cocok. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52369577633/artifacts/18080562646) 32.473.892 byte. Build debug dan release, 32 tes JVM, lint 0 galat dan 11 peringatan, manifest release, 19 skenario AVD dan dua benchmark. Hasil rinci di BETA.md. |
@@ -165,7 +168,9 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 ## Riwayat sesi
 
-**29 Desember 2026 · Persiapan beta 0.3.1** — Lanjut 3B sesuai D28. Periksa teks dan Git. Tambahkan pemeriksaan perangkat, tahap instrumentasi, pembaruan dari 0.3.0 dan job signing opsional. Belum ada kunci tetap, uji HP atau publikasi. Bukti CI menyusul per SHA.
+**29 Desember 2026 · Fase 3C** — Percobaan D29 setelah bd5397e. Menunggu bukti startup, sesi hangat, ekspansi dan fullscreen untuk dua renderer GitHub Actions. Tanpa build lokal.
+
+**29 Desember 2026 · Persiapan beta 0.3.1** — Lanjut 3B sesuai D28. Pemeriksaan lokal hanya teks dan Git. Pada bd5397e, CI membuktikan pemeriksaan perangkat, dua peluncuran bersih serta dua peluncuran setelah pembaruan dari 0.3.0 di AVD. SHA main, SOURCE dan ketiga run cocok. Kunci tetap, uji HP dan publikasi belum dilakukan. Lanjutkan pengujian HP sebelum distribusi.
 
 **28 Desember 2026 · Optimasi instalasi biasa dan ANGLE** — Lanjut D22. Cek hasil terbaru di bagian bukti. Tahap berikutnya setelah pengukuran adalah verifikasi aksesibilitas dan pemulihan dalam fase 3. Tidak ada rencana publikasi otomatis.
 

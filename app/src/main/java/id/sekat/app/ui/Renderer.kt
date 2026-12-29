@@ -6,7 +6,7 @@ import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
-import androidx.core.view.doOnLayout
+import android.view.ViewGroup
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -153,52 +153,41 @@ fun PreviewTransition(model: BrowserModel, display: Display?) {
         SideEffect { finish() }
         return
     }
-    val root = LocalView.current
-    // Only transform the already prepared image. The page and the list stay out of the animation loop.
-    key(tab, forward, frame.ticket) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                ImageView(context).apply {
-                    isSaveFromParentEnabled = false
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setImageBitmap(frame.pixels)
-                    pivotX = 0f
-                    pivotY = 0f
-                    alpha = 0f
-                    doOnLayout {
-                        if (width == 0 || height == 0) {
-                            finish()
-                            return@doOnLayout
-                        }
-                        val origin = IntArray(2)
-                        val host = IntArray(2)
-                        root.getLocationInWindow(origin)
-                        getLocationInWindow(host)
-                        val dx = start.left + origin[0] - host[0]
-                        val dy = start.top + origin[1] - host[1]
-                        val sx = start.width / width
-                        val sy = start.height / height
-                        if (forward) {
-                            translationX = dx
-                            translationY = dy
-                            scaleX = sx
-                            scaleY = sy
-                            alpha = 1f
-                        }
-                        animate().translationX(if (forward) 0f else dx).translationY(if (forward) 0f else dy)
-                            .scaleX(if (forward) 1f else sx).scaleY(if (forward) 1f else sy)
-                            .alpha(if (forward) 0f else 1f).setDuration(350L)
-                            .withEndAction { finish() }.start()
-                    }
-                }
-            },
-            onReset = null,
-            onRelease = {
-                it.animate().cancel()
-                it.setImageDrawable(null)
-            },
-        )
+    // boundsInRoot and the Compose host overlay share the same origin. The overlay
+    // never participates in layout, accessibility, focus or WebView touch dispatch.
+    val host = LocalView.current as? ViewGroup
+    if (host == null || host.width == 0 || host.height == 0) {
+        SideEffect { finish() }
+        return
+    }
+    DisposableEffect(host, tab, forward, start, frame.ticket) {
+        val image = ImageView(host.context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(frame.pixels)
+            layout(0, 0, host.width, host.height)
+            pivotX = 0f
+            pivotY = 0f
+        }
+        val sx = start.width / host.width
+        val sy = start.height / host.height
+        if (forward) {
+            image.translationX = start.left
+            image.translationY = start.top
+            image.scaleX = sx
+            image.scaleY = sy
+        } else {
+            image.alpha = 0f
+        }
+        host.overlay.add(image)
+        image.animate().translationX(if (forward) 0f else start.left)
+            .translationY(if (forward) 0f else start.top)
+            .scaleX(if (forward) 1f else sx).scaleY(if (forward) 1f else sy)
+            .alpha(if (forward) 0f else 1f).setDuration(350L)
+            .withEndAction { finish() }.start()
+        onDispose {
+            image.animate().cancel()
+            host.overlay.remove(image)
+            image.setImageDrawable(null)
+        }
     }
 }

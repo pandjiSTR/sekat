@@ -436,7 +436,7 @@ private fun ProfileCard(
                     if (expanded) motion.measuredHeight = child.height
                     val height = (motion.measuredHeight * motion.fraction).toInt()
                         .coerceIn(constraints.minHeight, constraints.maxHeight)
-                    layout(child.width, height) { if (expanded) child.place(0, 0) }
+                    layout(child.width, height) { if (expanded) child.placeWithLayer(0, 0) }
                 }) {
                     if (expanded) {
                         Spacer(Modifier.height(12.dp))
@@ -500,7 +500,7 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
         }
         selected != null -> if (selected.page.loading) tr("Memuat…", "Loading…") else tr("Menunggu cuplikan", "Waiting for snapshot")
         tab in model.openTabs -> tr("Siaga", "Standby")
-        else -> origin(homepage)?.removePrefix("https://") ?: tr("Beranda", "Home")
+        else -> remember(homepage) { origin(homepage)?.removePrefix("https://") } ?: tr("Beranda", "Home")
     }
     Text(if (pinned) tr("$text · Pin", "$text · Pinned") else text, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -43,6 +43,19 @@ AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. 
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
 
+## Release internal 0.3.1 · 29 Desember 2026
+
+[Emulator bd5397e](https://github.com/pandjiSTR/sekat/actions/runs/52477630537) memakai API 36 x86_64, WebView 133.0.6943.137, 3072 MiB dan 2 inti AVD. Seluruh 23 tahap lulus. Termasuk verifikasi panel privasi dan 50 profil yang membuka dokumen. Pada pengukuran terpisah, 50 dari 50 nama konteks tanpa kunjungan tetap hilang sesudah proses segera dihentikan.
+
+| Backend | Instalasi biasa median / p95 | Profil kompilasi median / p95 | Sesi hangat median / p95 | Frame terlambat expand / fullscreen |
+|---|---|---|---|---|
+| SwiftShader | 1804 / 3078 ms | 1865 / 2188 ms | 183 / 251 ms | 96 dari 105 / 74 dari 81 |
+| ANGLE | 1904 / 2902 ms | 2158 / 2976 ms | 260 / 334 ms | 73 dari 73 / 54 dari 54 |
+
+Setiap durasi memakai 10 sampel. Target sesi hangat tercapai pada kedua backend. Waktu startup dan frame terlambat masih perlu ditelusuri di HP.
+
+[Release 52479317324](https://github.com/pandjiSTR/sekat/actions/runs/52479317324) lulus dua kali peluncuran bersih. APK 0.3.0 dibangun ulang dari 1220291 lalu diperbarui ke 0.3.1. Pada dua peluncuran berikutnya tampilan kisi dan pin A tetap aktif. B tetap tanpa pin. Uji ini tidak membuktikan persistensi login. APK uji memakai skema v3, ukuran 3.557.032 byte dan SHA-256 `aacb7921980b32fcd178e41614b19cf9428adc6db232a895fbdb272adf497330`. AAB ditandatangani sementara dan diverifikasi di runner. [Paket APK dan AAB](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18127152236) untuk pengelola tidak bertanda tangan. Job kunci tetap dilewati.
+
 ## Release internal 0.3.0 · 29 Desember 2026
 
 [Kode 6 pada 1220291](https://github.com/pandjiSTR/sekat/commit/1220291cb7d5e39f2d9b20aa34c2fc9627047ff5) lulus [build](https://github.com/pandjiSTR/sekat/actions/runs/52467776874), [pengujian emulator](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) dan [pengemasan](https://github.com/pandjiSTR/sekat/actions/runs/52469254245). APK internal memakai tanda tangan sementara v3. SHA-256 `713917ae90e843c9f1192daec300f76b4e4bf4783900daa7034ae8513f2d9c70` cocok dengan digest artifact. Setelah memasang APK di emulator, CI memeriksa Profil A, Profil B, tambah profil, Pengaturan dan peluncuran ulang. Artifact release tersedia sampai 12 Januari 2027 sekitar 07.06 UTC. Penghapusan instalasi dapat menghilangkan seluruh sesi lokal. Jangan gunakan kunci internal untuk pembaruan produksi.

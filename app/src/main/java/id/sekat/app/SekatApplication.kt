@@ -56,9 +56,9 @@ class SekatApplication : Application() {
 
     private suspend fun existingProfiles(): Pair<List<Profile>, List<String>>? {
         val dao = database.profiles()
-        val rows = dao.all()
+        val rows = dao.dashboard()
         if (rows.isEmpty() && !dao.initialized()) return null
-        return rows to dao.monitored()
+        return rows.map { it.profile } to rows.mapNotNull { if (it.monitored) it.profile.id else null }
     }
 
     private companion object {

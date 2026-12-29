@@ -2,11 +2,16 @@
 
 Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belum dirilis** sampai ada rilis aktual. Saat merilis, pindahkan entri terkait ke versi dan tanggal rilis. Catat pekerjaan berjalan di [PROGRESS.md](PROGRESS.md) dan alasan teknis di [DECISIONS.md](DECISIONS.md).
 
-## Belum dirilis · 0.3.1
+## Belum dirilis
+
+- Gabungkan pembacaan awal metadata profil dan Monitor. Kurangi penggambaran latar dan pisahkan gambar transisi fullscreen dari tata letak. Catat waktu CPU aplikasi untuk sampel p95 startup.
+
+## 29 Desember 2026 · 0.3.1 · Release internal
 
 - Tambahkan pemeriksaan privasi perangkat tanpa akses koordinat atau data profil di Pengaturan.
 - Periksa kompatibilitas pembaruan dari 0.3.0 melalui pin profil dan tampilan kisi di emulator.
 - Siapkan verifikasi tanda tangan APK dan AAB dengan kunci uji sekali pakai serta job terpisah untuk kunci tetap opsional.
+- [Run bd5397e](https://github.com/pandjiSTR/sekat/actions/runs/52479317324) lulus instalasi bersih dan pembaruan dengan satu kunci sementara di AVD. Kunci tetap belum digunakan.
 
 ## 29 Desember 2026 · 0.3.0 · Release internal
 

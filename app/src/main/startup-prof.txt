@@ -14,8 +14,8 @@ SLid/sekat/app/MainActivity;->onStart()V
 SLid/sekat/app/BrowserModel;-><init>(Landroid/app/Application;)V
 SLid/sekat/app/BrowserModel;->start()V
 SLid/sekat/app/BrowserModel;->initialRows(**)**
-SLid/sekat/app/data/Profiles_Impl;->all(**)**
-SLid/sekat/app/data/Profiles_Impl;->monitored(**)**
+Lid/sekat/app/data/DashboardRow;
+SLid/sekat/app/data/Profiles_Impl;->dashboard(**)**
 SLid/sekat/app/ui/SekatAppKt;->SekatApp(**)**
 SLid/sekat/app/ui/SekatAppKt;->Dashboard(**)**
 SLid/sekat/app/ui/SekatAppKt;->ProfileCard(**)**
