@@ -1,6 +1,8 @@
 # Sekat · Browser Android multiprofil
 
-Unduh APK uji melalui [GitHub Releases](https://github.com/pandjiSTR/sekat/releases). Pilih berkas berakhiran `.apk` di bagian **Assets**. Kunci sementara berbeda pada setiap build. Gunakan perangkat uji tanpa instalasi Sekat sebelumnya agar tidak perlu menghapus data lokal.
+**[Unduh Sekat 0.3.2 untuk Android](https://github.com/pandjiSTR/sekat/releases/download/v0.3.2/Sekat-0.3.2.apk)** · [GitHub Releases](https://github.com/pandjiSTR/sekat/releases)
+
+APK prarilis menggunakan kunci sementara berbeda pada setiap build. Gunakan perangkat uji tanpa instalasi Sekat sebelumnya agar tidak perlu menghapus data lokal.
 
 Mulai setiap sesi dengan [AGENTS.md](AGENTS.md) dan [PROGRESS.md](PROGRESS.md). [PRD.md](PRD.md) menjadi acuan produk, desain, privasi dan pengujian. Gunakan [SETUP.md](SETUP.md) untuk tujuh skill dan dua koneksi MCP opsional.
 

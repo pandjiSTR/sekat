@@ -43,6 +43,17 @@ AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. 
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
 
+## Prarilis 0.3.2 · 29 Desember 2026
+
+[Android](https://github.com/pandjiSTR/sekat/actions/runs/52489091309) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52489091290) di c71aca3 berhasil. Dua timeout dari d4382a9 tidak berulang. Sebanyak 32 tes JVM dan 23 tahap instrumentasi lulus. WebView 133.0.6943.137 mempertahankan 50 profil yang telah membuka dokumen. Pada uji terpisah semua nama konteks tanpa kunjungan hilang setelah proses langsung dihentikan.
+
+| Backend | Instalasi biasa median / p95 (ms) | ART median / p95 (ms) | Sesi hangat median / p95 (ms) | Frame terlambat ekspansi | Fullscreen | Kontrol |
+|---|---|---|---|---|---|---|
+| SwiftShader | 1947,5 / 3431 | 1727,5 / 2313 | 204,5 / 280 | 94/99 | 73/80 | 105/140 |
+| ANGLE | 1683 / 3027 | 1808 / 2637 | 294 / 314 | 74/74 | 60/60 | 68/75 |
+
+Sepuluh sampel per durasi, API 36, 1080 × 2400, skala animasi 1. Kedua AVD memakai penjadwalan standar. Untuk cold start biasa p95, waktu CPU proses 761 ms di SwiftShader dan 513 ms di ANGLE. Waktu nyata hingga pengiriman frame melebihi 1500 ms. Saat fullscreen, p95 kerja animasi, layout dan draw pada UI turun dari 105,23 menjadi 89,07 ms di ANGLE namun naik dari 44,37 menjadi 61,06 ms di SwiftShader. Pengukuran ini belum membuktikan kelancaran pada perangkat fisik.
+
 ## Release internal 0.3.1 · 29 Desember 2026
 
 [Emulator bd5397e](https://github.com/pandjiSTR/sekat/actions/runs/52477630537) memakai API 36 x86_64, WebView 133.0.6943.137, 3072 MiB dan 2 inti AVD. Seluruh 23 tahap lulus. Termasuk verifikasi panel privasi dan 50 profil yang membuka dokumen. Pada pengukuran terpisah, 50 dari 50 nama konteks tanpa kunjungan tetap hilang sesudah proses segera dihentikan.

@@ -2,9 +2,9 @@
 
 Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belum dirilis** sampai ada rilis aktual. Saat merilis, pindahkan entri terkait ke versi dan tanggal rilis. Catat pekerjaan berjalan di [PROGRESS.md](PROGRESS.md) dan alasan teknis di [DECISIONS.md](DECISIONS.md).
 
-## Belum dirilis
+## 29 Desember 2026 · 0.3.2 · Prarilis Android
 
-- Siapkan 0.3.2 kode 8 dan opsi publikasi prarilis APK melalui GitHub Releases. Pramuat variasi font Compose, sinkronkan renderer dengan akhir animasi dan lepaskan penantian frame setelah pembacaan data.
+- [Prarilis 0.3.2 kode 8](https://github.com/pandjiSTR/sekat/releases/tag/v0.3.2) tersedia melalui GitHub Releases. Pramuat variasi font Compose, sinkronkan renderer dengan akhir animasi dan lepaskan penantian frame setelah pembacaan data.
 
 - Gabungkan pembacaan awal metadata profil dan Monitor. Kurangi penggambaran latar dan pisahkan gambar transisi fullscreen dari tata letak. Catat waktu CPU aplikasi untuk sampel p95 startup.
 

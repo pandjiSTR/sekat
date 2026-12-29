@@ -187,6 +187,10 @@ Pada sampel 3123 ms di ANGLE, CPU proses hanya 231 ms. Untuk menguji pengaruh pe
 
 Atas permintaan pengguna, izinkan prarilis APK uji dari workflow manual dengan opsi khusus. Job tanpa checkout memakai izin tulis hanya setelah seluruh validasi release lulus. Periksa SHA, tag dan checksum APK. Tidak ada penandatanganan tetap atau unggahan ke Play Store.
 
+## D31 · Identifikasi CPU tamu pada runner
+
+29 Desember 2026. Kedua benchmark c71aca3 melaporkan nol thread bernama sesuai pola KVM sehingga tetap memakai penjadwalan standar. Kenali dua thread yang benar-benar menjalankan tamu memakai kolom 43 [statistik proses Linux](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html) di proses emulator milik job atau anak QEMU dari SDK. Bila identifikasi tidak meyakinkan, pertahankan penjadwalan bawaan. Catat jumlah worker yang benar-benar dialihkan. Perubahan ini hanya menguji kontensi di CI dan tidak mengubah APK.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

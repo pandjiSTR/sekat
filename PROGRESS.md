@@ -1,7 +1,7 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 29 Desember 2026
-- **Tahap saat ini** — Fase 3B, [release internal 0.3.1](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18126224103) kode 7 di SHA `bd5397e`. Android, Emulator dan Release berhasil. Pembaruan dari 0.3.0 diuji dengan dua APK yang ditandatangani ulang bersama di runner. Belum ada publikasi.
+- **Tahap saat ini** — Fase 3C, [prarilis 0.3.2](https://github.com/pandjiSTR/sekat/releases/tag/v0.3.2) kode 8 di SHA `c71aca3`. [APK uji](https://github.com/pandjiSTR/sekat/releases/download/v0.3.2/Sekat-0.3.2.apk) dapat diunduh tanpa login. Belum ada kunci permanen atau publikasi Play Store.
 - **Langkah berikutnya** — Verifikasi dua akun dan login Muse.ai, transfer berkas, TalkBack, biometrik, daya dan trace grafis di HP kelas menengah. Gunakan kunci permanen sebelum distribusi. Lihat [BETA.md](BETA.md) dan [PHASE0.md](PHASE0.md).
 
 ## Cara memperbarui
@@ -9,6 +9,8 @@
 Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di atas, checklist terkait, bukti dan hambatan. Tambahkan catatan sesi terbaru di atas riwayat sebelumnya. Gunakan `[x]` hanya untuk hasil yang telah dibuktikan. Biarkan `[ ]` jika masih berjalan, terhambat atau belum diuji. Jelaskan alasannya pada catatan sesi.
 
 ## Status dan penghambat
+
+0.3.2 lulus tiga workflow termasuk perbaikan dua timeout. Target sesi hangat tercapai. Startup dan kelancaran masih perlu perbaikan. CPU virtual tidak dikenali melalui nama thread di kedua benchmark. Pengukuran tambahan D31 tetap memakai source aplikasi yang sama.
 
 0.3.1 pada 29 Desember 2026. Pemeriksaan privasi dan retensi pin serta tampilan setelah pembaruan lulus di AVD. Versi internal antar-run memakai kunci berbeda dan tidak dapat saling memperbarui. Job kunci tetap dilewati. Dashboard instalasi biasa masih melebihi target dan frame terlambat masih sering muncul di kedua backend emulator. Sesi hangat p95 memenuhi target pada kedua backend. Lihat [BETA.md](BETA.md).
 
@@ -92,6 +94,9 @@ Pada 29 Desember 2026, GitHub Actions memverifikasi Room v4, pemisahan hapus dat
 
 ### Fase 3 · Beta publik
 
+- [x] c71aca3 — Unduhan langsung melalui prarilis GitHub, status HTTP 200, nama berkas dan ukuran benar, SHA-256 sama dengan APK yang diuji. Tag mengarah ke SHA yang dibangun.
+- [ ] Verifikasi ulang kontensi host D31. Startup biasa p95 di c71aca3 sebesar 3431 ms SwiftShader dan 3027 ms ANGLE.
+
 - [x] 0.3.1 bd5397e — Uji panel privasi perangkat, pembaruan versi dari 0.3.0 dan verifikasi APK serta AAB sementara di Actions.
 - [ ] Validasi dengan kunci tetap milik pengelola sesudah persetujuan distribusi dan konfigurasi environment terproteksi.
 
@@ -120,6 +125,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 29 Des 2026 · Prarilis 0.3.2 | `c71aca3de25d4ffee848aadfa3532b5295245ab1` / sama | [Android](https://github.com/pandjiSTR/sekat/actions/runs/52489091309) · [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52489091290) · [Release](https://github.com/pandjiSTR/sekat/actions/runs/52490957972) | 32 tes JVM dan 23 tahap utama AVD API 36 lulus. Lint debug dan release masing-masing 0 galat dan 10 peringatan. Dua kali peluncuran bersih dan dua kali sesudah pembaruan dari 0.3.0 mempertahankan pin serta tampilan. APK publik 3.573.416 byte, SHA-256 `245415cf8afba4a37db4ed2c74c2754257fe2ff45d7156103a2970680ca0164a`. |
 | 29 Des 2026 · Release 0.3.1 | `bd5397e00edd3e546190eafe3aadec1bc976f65d` / sama | [Android 52477629933](https://github.com/pandjiSTR/sekat/actions/runs/52477629933) · [Emulator 52477630537](https://github.com/pandjiSTR/sekat/actions/runs/52477630537) · [Release 52479317324](https://github.com/pandjiSTR/sekat/actions/runs/52479317324) | Ketiga run berhasil. AVD API 36, RAM 3072 MiB, WebView 133.0.6943.137. 32 tes JVM dan 23 tahap instrumentasi lulus. Lint debug dan release masing-masing 0 galat dan 10 peringatan. APK v3, AAB uji terverifikasi. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18127137356) dan BETA.md mencatat hasil serta keterbatasan. |
 | 29 Des 2026 · Release 0.3.0 | `1220291cb7d5e39f2d9b20aa34c2fc9627047ff5` / sama | [Android 52467776874](https://github.com/pandjiSTR/sekat/actions/runs/52467776874) · [Emulator 52467776834](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) · [Release 52469254245](https://github.com/pandjiSTR/sekat/actions/runs/52469254245) | Tiga run berhasil. APK internal 3.557.032 byte, [APK dan AAB tanpa tanda tangan](https://github.com/pandjiSTR/sekat/actions/runs/52469254245/artifacts/18122866903). AVD API 36, WebView 133.0.6943.137. Angka performa dan keterbatasan di BETA.md. |
 | 29 Des 2026 · 0.3.0 | `db5e8418ab3500a1d758dd57387b038a517156c0` / sama | [Android 52466255003](https://github.com/pandjiSTR/sekat/actions/runs/52466255003) · [Emulator 52466255019](https://github.com/pandjiSTR/sekat/actions/runs/52466255019) | Android lulus, 32 tes JVM, 0 galat dan 11 peringatan. Tes logout lolos pemeriksaan pembuangan pratinjau A dan retensi B, lalu gagal pada navigasi baru di WebView yang digunakan kembali. Perbaikan menunggu commit dan akhir navigasi baru sebelum memeriksa dokumen. |
@@ -167,6 +173,8 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**29 Desember 2026 · Prarilis 0.3.2** — Atas permintaan pengguna, terbitkan APK uji di GitHub Releases melalui job manual. Tag v0.3.2, metadata aset dan hasil CI cocok. Periksa tautan anonim dengan HEAD. Lanjutkan pengukuran runner tanpa mengubah aplikasi. Bukti HP, login nyata, kunci tetap dan validasi performa fisik tetap terbuka.
 
 **29 Desember 2026 · Fase 3C dan GitHub Releases** — [Android d4382a9](https://github.com/pandjiSTR/sekat/actions/runs/52487277574) lulus 32 tes JVM, lint 0 galat dan 10 peringatan. [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52487277689) gagal karena batas 150 detik pada isolateAndSwitch dan warmSwitches SwiftShader. ANGLE lulus, p95 3123/2004/297 ms untuk instalasi biasa, ART dan sesi hangat. Perbaikan D30 dan prarilis 0.3.2 menunggu verifikasi ulang.
 
