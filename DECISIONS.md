@@ -179,6 +179,14 @@ Gunakan skrip yang sama untuk menguji tanda tangan APK dan AAB sementara dan unt
 
 29 Desember 2026. Pada bd5397e waktu hingga data siap dan waktu pengiriman frame sama-sama bervariasi tinggi. Baca profil dan keanggotaan Monitor memakai satu kueri Room di IO, pertahankan pemeriksaan DataStore dan jurnal penghapusan. Jendela memakai satu latar opak dari Compose. Gunakan [overlay visual](https://developer.android.com/reference/android/view/ViewGroupOverlay) sementara selama 350 ms dengan pelepasan saat tampilan berubah. Pisahkan waktu CPU proses dan waktu nyata hingga commit frame. Pertahankan sampel pertama, kontrol satu View dan skala animasi.
 
+## D30 · Perbaikan penantian frame dan prarilis unduhan
+
+29 Desember 2026. Pada d4382a9, tes Compose pertama di dua runner macet walaupun peluncuran proses biasa berhasil. Jangan menahan pre-draw sampai efek komposisi selesai. Lepaskan penantian ketika pembacaan data berakhir. Tunggu animasi kartu selesai sebelum memasang ulang renderer jika cuplikan sudah tersedia. Pramuat variasi font melalui resolver Compose.
+
+Pada sampel 3123 ms di ANGLE, CPU proses hanya 231 ms. Untuk menguji pengaruh perebutan CPU dengan rasterisasi software, sisakan satu CPU host bagi eksekusi tamu saat dua thread KVM teridentifikasi. Catat konfigurasi aktual. Pertahankan kontrol dan seluruh waktu mentah. Hasil lintas runner tidak membuktikan penyebab tunggal.
+
+Atas permintaan pengguna, izinkan prarilis APK uji dari workflow manual dengan opsi khusus. Job tanpa checkout memakai izin tulis hanya setelah seluruh validasi release lulus. Periksa SHA, tag dan checksum APK. Tidak ada penandatanganan tetap atau unggahan ke Play Store.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

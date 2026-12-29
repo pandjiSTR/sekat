@@ -12,11 +12,13 @@ import androidx.activity.compose.setContent
 import android.os.SystemClock
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import coil3.SingletonImageLoader
 import id.sekat.app.ui.SekatApp
+import id.sekat.app.ui.jakarta
 
 class MainActivity : ComponentActivity() {
     private val model: BrowserModel by viewModels()
@@ -56,24 +58,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val browser = model
         val app = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
             // Both are process-wide, independent of any browser profile or screen lock.
-            app.resources.getFont(R.font.plus_jakarta_sans)
             SingletonImageLoader.get(app)
+            // Share the actual variable typeface cache used by Compose on the UI thread.
+            try {
+                createFontFamilyResolver(app).preload(jakarta)
+            } catch (_: IllegalStateException) {
+                // Best effort only. Compose still resolves fonts when the text is measured.
+            }
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
-        // The full-size Compose surface is opaque, including on the first frame.
-        window.setBackgroundDrawable(null)
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (!reported && (browser.busy || browser.ready)) return false
+                // Do not block the traversal that drives the first ready composition.
+                if (!reported && browser.busy) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
@@ -86,6 +93,8 @@ class MainActivity : ComponentActivity() {
     private fun readyFrame() {
         if (reported) return
         reported = true
+        // Replace the launch background only when the opaque dashboard or lock is composed.
+        window.setBackgroundDrawable(null)
         val composeMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
         val decor = window.decorView
         val committed = Runnable {

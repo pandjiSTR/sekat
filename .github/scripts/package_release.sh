@@ -54,6 +54,7 @@ unzip -tq "$bundle"
 printf '%s\n' "$GITHUB_SHA" > dist/SOURCE
 (cd dist && sha256sum ./*.apk ./*.aab > SHA256SUMS && sha256sum -c SHA256SUMS)
 printf 'version=%s\napk=%s\n' "$version" "$signed" >> "$GITHUB_OUTPUT"
+printf 'internal_hash=%s\n' "$(sha256sum "$signed" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 printf 'apk_hash=%s\nbundle_hash=%s\n' "$(sha256sum "$apk" | cut -d' ' -f1)" \
   "$(sha256sum "$bundle" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 {

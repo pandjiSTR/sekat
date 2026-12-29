@@ -285,6 +285,7 @@ private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $g
 private class PreviewMotion(open: Boolean) {
     var fraction by mutableFloatStateOf(if (open) 1f else 0f)
     val visible by derivedStateOf { fraction > 0f }
+    val settled by derivedStateOf { fraction >= 1f }
     var measuredHeight = 0
 }
 
@@ -440,7 +441,8 @@ private fun ProfileCard(
                 }) {
                     if (expanded) {
                         Spacer(Modifier.height(12.dp))
-                        Preview(model, tab, Modifier.fillMaxWidth().height(300.dp).clip(previewShape))
+                        Preview(model, tab, Modifier.fillMaxWidth().height(300.dp).clip(previewShape),
+                            expanding = !reduced && !motion.settled)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             if (model.screen?.ticket?.tab == tab) {
                                 TextButton(onClick = { model.release(tab) }) { Text(tr("Lepas sesi", "Release session")) }

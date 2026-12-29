@@ -128,12 +128,14 @@ exercise() {
     deadline=420
   fi
   echo "Starting $suite.$method"
+  adb logcat -c
   timeout -k 5s "${deadline}s" adb shell am instrument -w "$@" -e class "$package.$suite#$method" \
       "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$result" || status=$?
   if [[ "$status" == 0 ]] && grep -qE '^OK \(1 test\)[[:space:]]*$' "$result"; then
     report "- PASS · $method"
   else
     report "- FAIL · $method · adb exit $status"
+    timeout 10s adb logcat -d -s SekatJourney:I | grep -oE 'stage=[a-z]+$' | tail -1 || true
     if [[ "$status" == 124 || "$status" == 137 ]]; then
       report "- Instrumentation timeout · $deadline s"
       timeout 10s adb shell am force-stop "$package" || true
@@ -143,6 +145,8 @@ exercise() {
   fi
 }
 if [[ "$VARIANT" == benchmark ]]; then
+  # Keep one host CPU available to the guest when software rasterization saturates the host.
+  python3 .github/scripts/benchmark_cpus.py "$emulator_pid" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
   # Keep the first fresh-install sample, but let OS provisioning settle first.
   sleep 30
   adb shell dumpsys battery unplug

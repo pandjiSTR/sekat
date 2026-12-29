@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import id.sekat.app.*
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private val jakarta = FontFamily(
+internal val jakarta = FontFamily(
     *listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
         .map { weight -> Font(id.sekat.app.R.font.plus_jakarta_sans, weight,
             variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))) }

@@ -97,17 +97,11 @@ fun Renderer(model: BrowserModel, display: Display, modifier: Modifier = Modifie
 
 @Composable
 fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier,
-    promote: Boolean = false, onPromote: () -> Unit = {}) {
+    expanding: Boolean = false, promote: Boolean = false, onPromote: () -> Unit = {}) {
     val display = model.preview(tab)
     val frame = model.snapshot(tab)
-    // While the card grows, use its existing validated pixels without reparenting Chromium.
-    var attach by remember(display, model.reduced) {
-        mutableStateOf(frame == null || model.monitoring || model.reduced)
-    }
-    if (!attach && display != null) LaunchedEffect(display) {
-        delay(EXPAND_MS.toLong())
-        attach = true
-    }
+    // Reattach on actual animation completion. A timer can fire while layout is still changing.
+    val attach = !expanding || frame == null
     DisposableEffect(tab) { onDispose { model.previewBounds.remove(tab) } }
     Box(modifier.onGloballyPositioned { model.previewBounds[tab] = it.boundsInRoot() }) {
         if (display != null && attach) Renderer(model, display, Modifier.matchParentSize())

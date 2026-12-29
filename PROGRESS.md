@@ -168,6 +168,8 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 ## Riwayat sesi
 
+**29 Desember 2026 · Fase 3C dan GitHub Releases** — [Android d4382a9](https://github.com/pandjiSTR/sekat/actions/runs/52487277574) lulus 32 tes JVM, lint 0 galat dan 10 peringatan. [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52487277689) gagal karena batas 150 detik pada isolateAndSwitch dan warmSwitches SwiftShader. ANGLE lulus, p95 3123/2004/297 ms untuk instalasi biasa, ART dan sesi hangat. Perbaikan D30 dan prarilis 0.3.2 menunggu verifikasi ulang.
+
 **29 Desember 2026 · Fase 3C** — Percobaan D29 setelah bd5397e. Menunggu bukti startup, sesi hangat, ekspansi dan fullscreen untuk dua renderer GitHub Actions. Tanpa build lokal.
 
 **29 Desember 2026 · Persiapan beta 0.3.1** — Lanjut 3B sesuai D28. Pemeriksaan lokal hanya teks dan Git. Pada bd5397e, CI membuktikan pemeriksaan perangkat, dua peluncuran bersih serta dua peluncuran setelah pembaruan dari 0.3.0 di AVD. SHA main, SOURCE dan ketiga run cocok. Kunci tetap, uji HP dan publikasi belum dilakukan. Lanjutkan pengujian HP sebelum distribusi.

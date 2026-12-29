@@ -4,6 +4,8 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+- Siapkan 0.3.2 kode 8 dan opsi publikasi prarilis APK melalui GitHub Releases. Pramuat variasi font Compose, sinkronkan renderer dengan akhir animasi dan lepaskan penantian frame setelah pembacaan data.
+
 - Gabungkan pembacaan awal metadata profil dan Monitor. Kurangi penggambaran latar dan pisahkan gambar transisi fullscreen dari tata letak. Catat waktu CPU aplikasi untuk sampel p95 startup.
 
 ## 29 Desember 2026 · 0.3.1 · Release internal

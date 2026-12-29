@@ -10,6 +10,10 @@ on:
         description: Also sign with the protected sekat-signing environment (no publication)
         type: boolean
         default: false
+      publish_test_apk:
+        description: Publish the tested temporary-key APK as a public GitHub prerelease
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,10 +27,14 @@ jobs:
     outputs:
       version: ${{ steps.package.outputs.version }}
       apk_hash: ${{ steps.package.outputs.apk_hash }}
+      internal_hash: ${{ steps.package.outputs.internal_hash }}
       bundle_hash: ${{ steps.package.outputs.bundle_hash }}
     env:
       PREVIOUS_SHA: 1220291cb7d5e39f2d9b20aa34c2fc9627047ff5
     steps:
+      - name: Keep public test builds separate from permanent signing
+        if: inputs.permanent && inputs.publish_test_apk
+        run: exit 1
       - name: Require configured certificate pin for permanent signing
         if: inputs.permanent
         env:
@@ -115,6 +123,51 @@ jobs:
             dist/SOURCE
           retention-days: 14
           if-no-files-found: warn
+
+  publish:
+    if: inputs.publish_test_apk && !inputs.permanent && github.ref == 'refs/heads/main'
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      EXPECTED: ${{ needs.release.outputs.internal_hash }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Sekat-${{ needs.release.outputs.version }}-release-internal.apk
+          skip-decompress: true
+      - name: Publish only the APK installed in the release test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          tag="v$VERSION"
+          apk="Sekat-$VERSION.apk"
+          mv "Sekat-$VERSION-release-internal.apk" "$apk"
+          printf '%s  %s\n' "$EXPECTED" "$apk" | sha256sum -c -
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq length)" = 0
+          cat > notes.md <<EOF
+          **[Unduh $apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$apk)**
+
+          Versi uji untuk Android 10 atau lebih baru. Perbarui Android System WebView agar mendukung profil terpisah.
+
+          APK ini memakai kunci sementara khusus satu build. Gunakan perangkat uji tanpa instalasi Sekat sebelumnya. Menghapus aplikasi akan menghapus data lokal dan sesi login.
+
+          Pengujian emulator mencakup instalasi bersih dan pembaruan dari 0.3.0 yang ditandatangani ulang di runner yang sama. Performa di HP dan login akun nyata belum diverifikasi.
+
+          [Hasil pengujian release](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · Commit $GITHUB_SHA
+
+          SHA-256 \`$EXPECTED\`
+          EOF
+          gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "Sekat $VERSION · Android" --notes-file notes.md
 
   sign:
     if: inputs.permanent && github.ref == 'refs/heads/main'

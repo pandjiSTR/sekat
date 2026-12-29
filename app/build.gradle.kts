@@ -15,8 +15,8 @@ android {
         applicationId = "id.sekat.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.1"
+        versionCode = 8
+        versionName = "0.3.2"
         buildConfigField("int", "LIVE_LIMIT", "3")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

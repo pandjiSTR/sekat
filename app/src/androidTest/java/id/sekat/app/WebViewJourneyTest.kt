@@ -71,8 +71,10 @@ class WebViewJourneyTest {
     private fun icon(label: String) = ui.onNodeWithContentDescription(label).performClick()
 
     @Before fun launch() {
+        android.util.Log.i("SekatJourney", "stage=activity")
         model = main { ViewModelProvider(ui.activity)[BrowserModel::class.java] }
         await { !model.busy && model.ready && model.profiles.value.size >= 2 }
+        android.util.Log.i("SekatJourney", "stage=profiles")
         await { model.engineSupport != null }
         check(model.supported) { "MULTI_PROFILE unavailable" }
         check(profile(0).id != profile(1).id)
@@ -242,6 +244,7 @@ class WebViewJourneyTest {
     }
 
     @Test fun isolateAndSwitch() {
+        android.util.Log.i("SekatJourney", "stage=dashboard")
         check(model.profiles.value.size == 2)
         val a = profile(0)
         val b = profile(1)
@@ -267,6 +270,7 @@ class WebViewJourneyTest {
             loaded
         }
         save("dashboard", checkNotNull(dashboard))
+        android.util.Log.i("SekatJourney", "stage=storage")
         val first = load(a)
         storage(first, null)
         storage(first, "A", write = true)
@@ -274,6 +278,7 @@ class WebViewJourneyTest {
         val second = load(b)
         storage(second, null)
         storage(second, "B", write = true)
+        android.util.Log.i("SekatJourney", "stage=switch")
         repeat(10) { index ->
             val toA = index % 2 == 0
             text(if (toA) b.name else a.name)
@@ -283,6 +288,7 @@ class WebViewJourneyTest {
             storage(target, if (toA) "A" else "B")
         }
         icon("Kembali ke profil")
+        android.util.Log.i("SekatJourney", "stage=preview")
         icon("Lihat pratinjau ${a.name}")
         val tab = Tab(a.id)
         await {
@@ -291,6 +297,7 @@ class WebViewJourneyTest {
                 frame.pixels.getPixel(frame.pixels.width / 2, frame.pixels.height / 2) == 0xff146d58.toInt()
         }
         save("preview", main { checkNotNull(model.snapshot(tab)).pixels })
+        android.util.Log.i("SekatJourney", "stage=fullscreen")
         ui.onNodeWithContentDescription("Pratinjau hanya-baca").performTouchInput { click() }
         await { model.screen?.fullscreen == true && model.screen?.page?.session === first }
         check(js(first, "window.alive === true && window.touches === 0") == "true")
