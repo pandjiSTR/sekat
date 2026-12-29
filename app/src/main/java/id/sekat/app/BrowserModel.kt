@@ -18,7 +18,6 @@ import id.sekat.app.browser.*
 import id.sekat.app.data.*
 import java.util.UUID
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
 import java.io.IOException
 
 private val lockKey = booleanPreferencesKey("protect_application")
@@ -120,6 +119,15 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         frames.forget(id)
         revision++
         refreshTabs()
+    }
+
+    private fun invalidateProfileFrames(id: String) {
+        for (tab in sessions.tabs) {
+            if (tab.profileId == id) sessions[tab]?.suppressCapture()
+        }
+        if (transitionFrom?.first?.profileId == id) transitionFrom = null
+        frames.forget(id)
+        revision++
     }
 
     fun lockNow() {
@@ -400,7 +408,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         val view = engine.create(tab, context)
         return try {
             WebPage(tab, opener, view, context, requests, ::interactive, ::popup, ::closed,
-                { frames.remove(it); revision++ }, ::report).also { it.open(url) }
+                { frames.remove(it); revision++ }, ::invalidateProfileFrames, ::report).also { it.open(url) }
         } catch (failure: Exception) {
             view.destroy()
             throw failure
@@ -510,10 +518,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         release(page.tab, forced = true)
     }
 
-    fun hasChildren(tab: Tab): Boolean {
-        openTabs
-        return sessions.hasChildren(tab)
-    }
+    fun hasChildren(tab: Tab) = sessions.hasChildren(tab)
 
     fun release(tab: Tab, forced: Boolean = false) {
         if (!forced && sessions.hasChildren(tab)) {

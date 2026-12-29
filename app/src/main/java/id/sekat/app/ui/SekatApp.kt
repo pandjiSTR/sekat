@@ -492,6 +492,7 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
     val text = when {
         model.engineSupport == false -> tr("Tidak didukung", "Unsupported")
         selected?.page?.failed == true -> tr("Gagal memuat", "Failed to load")
+        selected?.page?.captureAllowed == false -> tr("Pratinjau disembunyikan", "Preview hidden")
         frame != null && selected != null && frame.ticket == selected.ticket &&
             selected.page.painted && fresh -> "Live"
         frame != null -> "Snapshot · " + remember(frame.at) {

@@ -161,7 +161,7 @@ fun TabDialog(model: BrowserModel, profiles: List<Profile>) {
                 Text(tr("Menutup tab atau melepas sesi dapat menghilangkan draf. Jika penuh, tutup satu tab lalu coba lagi.", "Closing a tab or releasing a session can discard a draft. If full, close a tab and try again."))
                 model.openTabs.forEach { tab ->
                     val profile = profiles.find { it.id == tab.profileId && !it.pending } ?: return@forEach
-                    val index = model.openTabs.filter { !it.main && it.profileId == tab.profileId }.indexOf(tab) + 1
+                    val index = model.openTabs.takeWhile { it != tab }.count { !it.main && it.profileId == tab.profileId } + 1
                     val parent = model.hasChildren(tab)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProfileAvatar(profile.avatarKey, Modifier.size(36.dp))

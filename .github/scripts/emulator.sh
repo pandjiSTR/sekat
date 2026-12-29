@@ -51,6 +51,17 @@ report "- CPU host $(nproc) · AVD $(adb shell nproc) · RAM 3072 MiB"
 report "- $(adb shell wm size) · $(adb shell wm density)"
 report "- $(adb shell dumpsys SurfaceFlinger | grep 'GLES:' | head -1 || true)"
 package=id.sekat.app
+if [[ "$VARIANT" == release ]]; then
+  test -s "$RELEASE_APK"
+  adb install "$RELEASE_APK"
+  for attempt in 1 2; do
+    adb shell am force-stop "$package"
+    timeout 60s adb shell am start -W -n "$package/.MainActivity" | grep -F 'Status: ok'
+    python3 .github/scripts/check_release_ui.py
+    report "- PASS · release launch $attempt · dashboard and settings"
+  done
+  exit 0
+fi
 install_suite() {
   adb install -t "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
   adb install -t "app/build/outputs/apk/androidTest/$VARIANT/app-$VARIANT-androidTest.apk"
@@ -149,6 +160,7 @@ for shot in dashboard preview; do
   file "evidence/$shot.png" | grep -q 'PNG image data'
 done
 exercise linkTabsAndBack
+exercise childLogoutClearsProfileFrames
 failed=0
 exercise serviceWorkers || failed=1
 permission=android.permission.ACCESS_COARSE_LOCATION
@@ -183,6 +195,8 @@ test "$failed" = 0
 exercise restartAndErase
 exercise replaceAndVerify
 exercise removeProfile
+exercise beginInterruptedCleanup
+exercise finishInterruptedCleanup
 exercise migrateProfileMetadata
 exercise monitorJourney
 adb exec-out run-as "$package" cat cache/monitor.png > evidence/monitor.png
@@ -199,4 +213,13 @@ adb shell settings put system font_scale 2.0
 exercise largeTextDashboard
 adb exec-out run-as "$package" cat cache/large-text.png > evidence/large-text.png
 file evidence/large-text.png | grep -q 'PNG image data'
-report "- Nineteen instrumentation runs passed on the same installation."
+report "- 22 instrumentation runs passed on the same installation."
+# Provider-only observation, separate from the 50 real document journeys above.
+exercise seedUnvisited
+exercise measureUnvisited
+diagnostic=$(grep -oE 'unvisited=50 missing_names=[0-9]+ empty_stores=[0-9]+ retained=[0-9]+' "$RUNNER_TEMP/instrumentation.txt")
+report "- $diagnostic"
+if [[ "$diagnostic" != *" retained=50" ]]; then
+  report "- Unvisited profile persistence not met. See provider-only observation."
+  echo "::warning::WebView did not retain every unvisited context across immediate force-stop."
+fi

@@ -4,6 +4,13 @@ Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belu
 
 ## Belum dirilis
 
+### 29 Desember 2026 · 0.3.0 · Persiapan release internal
+
+- Sembunyikan pratinjau seluruh profil ketika tab anak membuka jalur logout atau menerima HTTP 401 untuk dokumen utama. Buang juga hasil capture yang terlambat.
+- Pulihkan pemantauan saat dialog kapasitas ditutup. Pertahankan tinggi area kartu ketika kontrol kapasitas muncul.
+- Uji logout antar-tab, pemulihan transaksi hapus setelah proses terhenti dan persistensi konteks tanpa kunjungan.
+- Siapkan APK release uji internal, APK dan AAB tanpa tanda tangan, pemeriksaan SHA, verifikasi tanda tangan dan pengujian peluncuran release di CI.
+
 ### 29 Desember 2026 · 0.3.0-beta02
 
 - Pisahkan penghapusan data situs dari penghapusan profil. Simpan pilihan sampai WebView mengonfirmasi pembersihan dan lanjutkan setelah restart.

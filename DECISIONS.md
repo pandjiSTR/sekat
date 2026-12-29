@@ -163,6 +163,12 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 29 Desember 2026. Lindungi rantai pembuka tab aktif saat memori menipis. Uji tautan HTTPS yang dikonfirmasi pengguna, pengembalian draf dan penolakan tab keempat. Uji cookie sintetis 50 profil satu per satu, kemudian baca dalam urutan terbalik di proses baru. Uji ini menambah cakupan dua akun pada origin yang sama. Periksa manifest hasil penggabungan pada APK release tanpa menyimpan kunci produksi atau mengunggah APK release.
 
+## D27 · Rilis internal dan privasi frame
+
+29 Desember 2026. Pendeteksian logout menggunakan jalur navigasi yang dikenali atau HTTP 401 dokumen utama. Batalkan capture dan hapus semua frame untuk UUID itu, termasuk tab pembuka. Setiap halaman memerlukan navigasi baru sebelum boleh tertangkap kembali. Tes tidak menebak status login dari isi situs.
+
+Permintaan versi release menghasilkan 0.3.0 dengan kode 6. Pengemasan hanya dipicu manual di main setelah kedua workflow lulus pada SHA yang sama. Kunci permanen tidak dikonfigurasi. APK internal ditandatangani kunci sementara yang dibuat dan dibuang di runner. Sertakan APK dan AAB tanpa tanda tangan untuk pengelola rilis. Jangan memublikasikan versi ini atau menyertakan kunci dalam artifact. Prosedur mengikuti [penandatanganan APK](https://developer.android.com/tools/apksigner).
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

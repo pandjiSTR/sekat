@@ -125,6 +125,8 @@ fun Preview(model: BrowserModel, tab: Tab, modifier: Modifier = Modifier,
                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit
                 )
                 display?.page?.failed == true -> Text(tr("Halaman gagal dimuat", "Page failed to load"))
+                display?.page?.captureAllowed == false -> Text(tr("Pratinjau disembunyikan. Buka profil untuk melanjutkan.",
+                    "Preview hidden. Open the profile to continue."))
                 display == null -> Text(tr("Belum ada cuplikan", "No snapshot yet"))
                 !display.page.loading -> Text(tr("Cuplikan belum tersedia. Ketuk untuk membuka situs.", "No preview yet. Tap to open the site."))
                 else -> Text(tr("Menunggu tampilan situs…", "Waiting for the page…"))

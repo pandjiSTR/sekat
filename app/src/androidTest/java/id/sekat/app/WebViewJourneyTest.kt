@@ -79,12 +79,12 @@ class WebViewJourneyTest {
         check(main { model.openTabs.isEmpty() })
     }
 
-    private fun load(owner: Profile): WebView {
+    private fun load(owner: Profile, child: Boolean = false): WebView {
         val html = probe
         val view = main {
-            model.open(Tab(owner.id))
+            if (child) model.openTab(owner.id) else model.open(Tab(owner.id))
             val page = checkNotNull(model.screen).page
-            check(page.tab.profileId == owner.id)
+            check(page.tab.profileId == owner.id && page.tab.main != child)
             check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             check(WebViewCompat.getProfile(page.session).name == owner.id)
             check(WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE))
@@ -356,6 +356,31 @@ class WebViewJourneyTest {
         storage(first, "A")
     }
 
+    @Test fun childLogoutClearsProfileFrames() {
+        val a = profile(0)
+        val b = profile(1)
+        val parent = Tab(a.id)
+        val other = Tab(b.id)
+        load(b)
+        await { model.snapshot(other) != null }
+        val first = load(a)
+        await { model.snapshot(parent) != null }
+        val child = load(a, child = true)
+        val tab = main { checkNotNull(model.screen).ticket.tab }
+        check(js(child, "history.pushState({}, '', '/logout'); location.pathname") == "\"/logout\"")
+        await { model.screen?.page?.captureAllowed == false }
+        main {
+            check(model.snapshot(parent) == null && model.snapshot(other) != null)
+            model.release(tab)
+            check(model.screen?.page?.session === first && model.screen?.page?.captureAllowed == false)
+        }
+        await { first.isAttachedToWindow }
+        storage(first, "A")
+        check(main { model.snapshot(parent) == null })
+        load(a)
+        await { model.snapshot(parent)?.ticket == model.screen?.ticket && model.screen != null }
+    }
+
     @Test fun restartAndErase() {
         val a = profile(0)
         check(a.name == "A baru")
@@ -385,6 +410,39 @@ class WebViewJourneyTest {
         }
         text(profile(1).name)
         storage(main { checkNotNull(model.screen).page.session }, "B")
+    }
+
+    @Test fun beginInterruptedCleanup() {
+        main { check(model.save(null, ProfileDraft("Recovery", "chef", count = 2))) }
+        await { !model.busy && model.profiles.value.size == 4 }
+        val reset = profile(2)
+        val delete = profile(3)
+        storage(load(reset), "reset", write = true)
+        storage(load(delete), "delete", write = true)
+        val dao = (ui.activity.application as SekatApplication).database.profiles()
+        // Stop exactly after the real database transactions, before calling ProfileStore.
+        runBlocking {
+            dao.beginErase(reset.markPending(Cleanup.RESET))
+            dao.beginErase(delete.markPending(Cleanup.DELETE))
+            check(dao.all().count { it.pending } == 2)
+        }
+        File(ui.activity.cacheDir, "cleanup-ids").writeText("${reset.id}\n${delete.id}")
+    }
+
+    @Test fun finishInterruptedCleanup() {
+        val ids = File(ui.activity.cacheDir, "cleanup-ids").readLines()
+        val replacement = profile(2)
+        check(ids.size == 2 && model.profiles.value.size == 3)
+        check(replacement.id !in ids && replacement.name == "Recovery 01" && !replacement.pending)
+        main {
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            val names = ProfileStore.getInstance().allProfileNames
+            check(ids.none { it in names })
+            check(model.profiles.value.none { it.id in ids || it.pending })
+            model.erase(replacement, Cleanup.DELETE)
+        }
+        await { !model.busy && model.profiles.value.size == 2 }
+        storage(load(profile(1)), "B")
     }
 
     @Test fun migrateProfileMetadata() {
@@ -785,8 +843,15 @@ class WebViewJourneyTest {
     @Test fun seedFiftyContexts() = inspectContexts(write = true)
     @Test fun verifyFiftyContexts() = inspectContexts(write = false)
 
-    private fun inspectContexts(write: Boolean) {
-        val rows = model.profiles.value
+    // Diagnostic only. Production creates profiles lazily on the first real navigation.
+    @Test fun seedUnvisited() = inspectContexts(write = true, unvisited = true)
+    @Test fun measureUnvisited() = inspectContexts(write = false, unvisited = true)
+
+    private fun inspectContexts(write: Boolean, unvisited: Boolean = false) {
+        val rows = if (unvisited) List(50) { slot ->
+            val name = UUID.nameUUIDFromBytes("unvisited-$slot".toByteArray()).toString()
+            Profile(name, slot, "probe", "chef")
+        } else model.profiles.value
         check(rows.size == 50 && rows.none(model::locked))
         val engine = BrowserEngine()
         val context = ui.activity.applicationContext
@@ -794,14 +859,16 @@ class WebViewJourneyTest {
         val order = if (write) rows else rows.reversed()
         // Register real browsing contexts before the burst of HTTP cookie writes.
         // Do not add a grace period between the final flush and the process stop.
-        if (write) inspectDocuments(order, write = true)
-        if (!write) main {
+        if (write && !unvisited) inspectDocuments(order, write = true)
+        val missing = if (!write) main {
             check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             val known = ProfileStore.getInstance().allProfileNames.toSet()
-            val missing = rows.count { it.id !in known }
-            check(missing == 0) { "Profile registry missing $missing names before reopening" }
-        }
+            rows.filter { it.id !in known }.toSet()
+        } else emptySet()
+        if (!unvisited) check(missing.isEmpty()) { "Profile registry missing ${missing.size} names before reopening" }
+        var emptyStores = 0
         for (row in order) {
+            if (row in missing) continue // Do not recreate a missing name on the diagnostic read.
             val view = main { engine.create(Tab(row.id), android.content.MutableContextWrapper(context)) }
             try {
                 val cookies = main {
@@ -821,13 +888,19 @@ class WebViewJourneyTest {
                     main { cookies.flush() }
                 }
                 val found = markers()
+                if (unvisited && !write && found.isEmpty()) {
+                    emptyStores++
+                    continue
+                }
                 check(found.isNotEmpty()) { "Missing cookie at slot ${row.slot}" }
                 check(found == listOf(marker)) { "Wrong or duplicate cookie at slot ${row.slot}" }
             } finally {
                 main { view.destroy() }
             }
         }
-        if (!write) inspectDocuments(order, write = false)
+        if (!write && unvisited) {
+            metric("unvisited=50 missing_names=${missing.size} empty_stores=$emptyStores retained=${50 - missing.size - emptyStores}")
+        } else if (!write) inspectDocuments(order, write = false)
         check(main { model.openTabs.isEmpty() })
     }
 

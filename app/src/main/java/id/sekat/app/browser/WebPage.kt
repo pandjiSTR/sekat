@@ -25,6 +25,7 @@ class WebPage(
     private val openLink: (WebPage, String) -> Unit,
     private val closeWindow: (WebPage, Boolean) -> Unit,
     private val invalidateFrame: (Tab) -> Unit,
+    private val invalidateProfileFrames: (String) -> Unit,
     private val notify: (String) -> Unit,
 ) {
     var site by mutableStateOf<String?>(null)
@@ -101,6 +102,12 @@ class WebPage(
         invalidateFrame(tab)
     }
 
+    // A sibling tab can sign the entire profile out while this document is in standby.
+    fun suppressCapture() {
+        captureAllowed = false
+        paintEpoch++
+    }
+
     private fun fail(security: Boolean) {
         if (closed) return
         invalidateDocument()
@@ -145,6 +152,7 @@ class WebPage(
                 if (closed) return
                 invalidateDocument()
                 captureAllowed = !isLogoutNavigation(url)
+                if (!captureAllowed) invalidateProfileFrames(tab.profileId)
                 failed = false
                 securityError = false
                 loading = true
@@ -172,9 +180,7 @@ class WebPage(
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 if (closed) return
                 if (isLogoutNavigation(url)) {
-                    captureAllowed = false
-                    paintEpoch++
-                    invalidateFrame(tab)
+                    invalidateProfileFrames(tab.profileId)
                 }
                 if (site != null && site != origin(url)) invalidateDocument()
                 history()
@@ -186,9 +192,7 @@ class WebPage(
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
                 if (!closed && request.isForMainFrame && response.statusCode == 401) {
-                    captureAllowed = false
-                    paintEpoch++
-                    invalidateFrame(tab)
+                    invalidateProfileFrames(tab.profileId)
                 }
             }
 

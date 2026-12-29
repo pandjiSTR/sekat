@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
 - **Pembaruan terakhir** — 29 Desember 2026
-- **Tahap saat ini** — Fase 3, kandidat internal 0.3.0-beta01. Android, 14 skenario AVD dan kedua benchmark lulus di `b315fa4`. Perpindahan hangat memenuhi target pada kedua renderer. P95 startup masih di atas 1500 ms di kedua renderer, termasuk dengan profil ART. Belum siap distribusi.
-- **Langkah berikutnya** — Rekam trace di HP kelas menengah untuk memisahkan biaya compositor dan rendering aplikasi. Startup instalasi biasa, startup ANGLE dan kelancaran frame masih perlu diperbaiki. Lihat [BETA.md](BETA.md).
+- **Tahap saat ini** — Fase 0–3, kandidat internal 0.3.0-beta02. Android, 19 skenario AVD dan kedua benchmark lulus di `bc6c7ab`. Pindah sesi hangat memenuhi target. P95 startup dan kelancaran belum memadai untuk distribusi.
+- **Langkah berikutnya** — Verifikasi dua akun dan login Muse.ai, transfer berkas, TalkBack, biometrik, daya dan trace grafis di HP kelas menengah. Selidiki juga persistensi konteks yang belum pernah membuka halaman. Lihat [BETA.md](BETA.md) dan [PHASE0.md](PHASE0.md).
 
 ## Cara memperbarui
 
@@ -10,14 +10,16 @@ Baca dokumen ini pada awal setiap sesi. Setelah bekerja, perbarui ringkasan di a
 
 ## Status dan penghambat
 
-Pengerjaan 29 Desember 2026 untuk 0.3.0-beta02 mencakup Room v4, pembersihan dan hapus profil, tab anak, tekanan memori, 50 konteks, aksesibilitas dan pemeriksaan manifest APK. Menunggu verifikasi 32 tes JVM dan 19 tahap instrumentasi pada SHA baru.
+Persiapan release internal 0.3.0 pada 29 Desember 2026. Review menemukan risiko pratinjau tab utama setelah logout di tab anak dan pemantauan yang tidak aktif kembali setelah dialog kapasitas. Perbaikan, pengujian pemulihan transaksi dan pengemasan menunggu bukti CI. Kunci distribusi permanen belum tersedia.
+
+Pada 29 Desember 2026, GitHub Actions memverifikasi Room v4, pemisahan hapus data dan hapus profil, tab anak, tekanan memori, 50 konteks yang membuka halaman, aksesibilitas dan manifest APK release. Seluruh pemeriksaan lokal terbatas pada Git dan teks.
 
 | Area | Kondisi terakhir | Tindak lanjut |
 |---|---|---|
 | Git | Branch lokal `main` melacak `origin/main` di [pandjiSTR/sekat](https://github.com/pandjiSTR/sekat). Push pertama berhasil. Visibilitas tetap publik. | Cocokkan setiap run dengan SHA. |
 | MCP | `context7` global berhasil mengambil dokumentasi. Alat `sekat_context7` dan `sekat_github` tidak muncul di sesi ini. GitHub CLI dapat membaca daftar run. | Gunakan [SETUP.md](SETUP.md) dan periksa sumber resmi bila versi yang diminta tidak terindeks. |
 | Android | AndroidX WebKit 1.18.0 dan toolchain D10. | Verifikasi pada perangkat dengan dan tanpa MULTI_PROFILE. |
-| CI dan HP | 28 tes JVM, lint, build debug dan release serta 14 tahap emulator lulus pada b315fa4. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
+| CI dan HP | 32 tes JVM, lint, build debug dan release serta 19 tahap emulator lulus pada bc6c7ab. HP belum diuji. | Uji dua akun di origin yang sama dan ukur performa pada HP. |
 | Engine | Android System WebView, lihat D11. | Uji isolasi, login, penghapusan dan persistensi di HP. |
 
 ## Checklist
@@ -34,6 +36,8 @@ Pengerjaan 29 Desember 2026 untuk 0.3.0-beta02 mencakup Room v4, pembersihan dan
 - [ ] Konfirmasi status login OAuth secara terpisah. Hasil kueri tidak menunjukkan metode autentikasi.
 
 ### Fase 0 · Eksperimen
+
+- [x] AVD bc6c7ab — Tautan HTTPS terkonfirmasi ke tab anak satu profil, isolasi A/B, hapus data saat preview, ganti UUID otomatis dan hapus profil dari daftar. B tetap utuh.
 
 - [x] AVD API 36 — Isolasi service worker, izin lokasi dua arah dan pencabutan OS pada dcc6674.
 
@@ -66,11 +70,15 @@ Pengerjaan 29 Desember 2026 untuk 0.3.0-beta02 mencakup Room v4, pembersihan dan
 - [x] 1A — Metadata, preferensi, grup, cari, filter, pin, multi-select, daftar/grid dan posisi gulir.
 - [x] 1B — Buat/edit, pembuatan massal, validasi dan avatar konsisten setelah simpan, batal serta restart.
 - [x] 1C — Pencarian profil, tab kedua pada konteks pembuka, penutupan tab dan pemulihan tab utama. Uji alur tab eksplisit pada emulator.
-- [ ] 1C — Browser hybrid, identitas aktif, popup, Back, draf dan pemulihan.
+- [x] 1C — AVD bc6c7ab menguji tautan target baru dengan persetujuan, tiga tab, batas kapasitas, Back dua tingkat, draf halaman utama dan pemulihan Activity.
+- [ ] 1C — Uji popup dan draf situs nyata di HP, termasuk keterbatasan penyedia login.
 - [x] Verifikasi 50 profil tersimpan tanpa tab aktif saat startup pada 75c0223. Setelah membuka satu profil hanya satu tab aktif.
-- [ ] Uji silang konteks untuk semua 50 profil dan uji di HP.
+- [x] AVD bc6c7ab — Periksa 50 profil yang membuka halaman, empat penyimpanan situs dan penanda cookie di jalur terpisah. Setelah restart, cek registri lalu baca urutan terbalik.
+- [ ] Uji 50 profil di HP dan telusuri kasus 89fce34 saat 50 konteks dibuat tanpa kunjungan.
 
 ### Fase 2 · Pemantauan
+
+- [x] AVD bc6c7ab — Jalankan callback tekanan RAM saat Monitor aktif. Pastikan pemantauan dijeda, sesi dan frame dilepas serta B dapat dibuka kembali dengan penyimpanan yang sama.
 
 - [x] 2A — Kartu expanded, Focus, Stack, Grid, perubahan fokus, pause dan hitungan seluruh anggota.
 - [x] 2B — Tes deterministik kapasitas, pin, timeout, batas cache, callback terlambat, lock dan penghapusan.
@@ -78,6 +86,8 @@ Pengerjaan 29 Desember 2026 untuk 0.3.0-beta02 mencakup Room v4, pembersihan dan
 - [ ] 2C — Ulangi konsumsi baterai pada HP fisik.
 
 ### Fase 3 · Beta publik
+
+- [x] CI bc6c7ab — Verifikasi manifest APK release, perilaku sakelar pengurangan gerak dan status kunci aplikasi, serta teks 200% setelah restart.
 
 - [x] AVD 1ddab81 — Pembuatan ulang Activity mempertahankan WebView dan dokumen aktif serta kunci A. Verifikasi teks 200%, tiga tombol minimal 48 dp, gulir, pengaturan dan tinjau large-text.png.
 - [x] AVD b315fa4 — Ulangi 14 tahap, catat waktu per tahap p95 dan pembanding satu View di kedua renderer. Tidak ada callback frame yang hilang.
@@ -100,6 +110,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 29 Des 2026 · Beta02 | `bc6c7abdbf4d9e70cc43f9e78d0a5796f4befcb2` / sama | [Android 52369577633](https://github.com/pandjiSTR/sekat/actions/runs/52369577633) · [Emulator 52369577721](https://github.com/pandjiSTR/sekat/actions/runs/52369577721) | Kedua workflow lulus dan lima artifact cocok. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52369577633/artifacts/18080562646) 32.473.892 byte. Build debug dan release, 32 tes JVM, lint 0 galat dan 11 peringatan, manifest release, 19 skenario AVD dan dua benchmark. Hasil rinci di BETA.md. |
 | 29 Des 2026 · Beta02 | `89fce348aa98855cb79d7895550fe603a11ce4dd` / sama | [Android 52367692473](https://github.com/pandjiSTR/sekat/actions/runs/52367692473) · [Emulator 52367692333](https://github.com/pandjiSTR/sekat/actions/runs/52367692333) | Android lulus termasuk manifest release. Uji tautan, draf, hapus profil, Monitor dan tekanan memori lulus. Penulisan 50 cookie lewat API selesai dalam satu proses, tetapi pembacaan setelah proses langsung dihentikan gagal di slot 48. Penyebab belum teridentifikasi. |
 | 29 Des 2026 · Verifikasi | `b315fa48dbdbf0349286a2c5428c864763e3e2c4` / sama | [Emulator 52333179196](https://github.com/pandjiSTR/sekat/actions/runs/52333179196) · [Android 52333179209](https://github.com/pandjiSTR/sekat/actions/runs/52333179209) | SHA main, kedua run dan lima artifact cocok. [APK debug](https://github.com/pandjiSTR/sekat/actions/runs/52333179209/artifacts/18065593453) 32.441.124 byte. Lulus 28 tes, lint 0 galat dan 11 peringatan, build debug dan release, 14 skenario dan kedua benchmark. P95 SwiftShader biasa/ART/hangat 2847/2013/280 ms, ANGLE 2318/1781/266 ms. Lihat [BETA.md](BETA.md). Pemeriksaan Git dan teks lokal, tanpa build lokal. |
 | 28 Des 2026 · Emulator | `1ddab81c7191392065017c9e2da6dbbad685a381` / sama | [Emulator 52330525374](https://github.com/pandjiSTR/sekat/actions/runs/52330525374) · [Android 52330525371](https://github.com/pandjiSTR/sekat/actions/runs/52330525371) | 28 tes, lint 0 galat dan 11 peringatan, debug, release, 14 tahap AVD dan dua benchmark lulus. [APK](https://github.com/pandjiSTR/sekat/actions/runs/52330525371/artifacts/18063188874). SwiftShader biasa 1482/1787 ms, ART 1111/1198 ms, hangat 125,5/169 ms. ANGLE biasa 1778,5/3144 ms, ART 1923/2629 ms, hangat 263/299 ms. |

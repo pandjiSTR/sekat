@@ -16,6 +16,16 @@ Tekan **+** untuk menambah satu atau banyak profil. Gunakan awalan nama, jumlah 
 
 Ketuk kartu untuk membuka profil atau panah untuk melihat preview. Di browser, ketuk nama untuk beralih profil dan domain untuk mengubah alamat atau membuat tab. Simpan draf sebelum berpindah. **Hapus data profil** mempertahankan identitas tampilan dan kunci dengan konteks WebView baru. **Hapus profil** juga menghilangkan kartu. Keduanya menutup tab dan mengeluarkan profil dari Monitor. Jika WebView belum mengonfirmasi penghapusan, profil tetap diblokir dan aplikasi mencoba lagi setelah dibuka ulang.
 
+## Release internal
+
+Jalankan **Sekat Release** dari GitHub Actions pada main dengan `source_sha` lengkap sesudah Sekat Android dan Sekat Emulator lulus pada commit itu. Runner membangun release dengan R8, memeriksa manifest dan alignment, memverifikasi tanda tangan serta memasang dan membuka APK dua kali pada AVD bersih. Artifact tersimpan 14 hari.
+
+- **Sekat-0.3.0-release-internal.apk** dapat dipasang untuk uji internal. Tiap run membuat kunci sementara yang berbeda. Gunakan perangkat uji tanpa instalasi Sekat lain. Menghapus instalasi menghapus data lokal.
+- **Sekat-0.3.0-unsigned** memuat APK dan AAB tanpa tanda tangan untuk proses signing tetap, SHA sumber dan checksum. Simpan kunci produksi di luar repo, log dan artifact. Periksa [panduan signing Android](https://developer.android.com/studio/publish/app-signing) sebelum distribusi.
+- **Sekat-release-reports** menyimpan hasil lint, pemeriksaan peluncuran dan checksum. Tidak ada publikasi otomatis.
+
+Kandidat ini masih memerlukan pemeriksaan login dan perangkat fisik di [PHASE0.md](PHASE0.md) serta evaluasi performa di [BETA.md](BETA.md).
+
 ## Build melalui GitHub Actions
 
 Sekat memakai Android System WebView. Penyedia WebView harus mendukung `MULTI_PROFILE` agar profil dapat dibuka. Login ulang diperlukan setelah beralih dari GeckoView. Ikuti [PHASE0.md](PHASE0.md) untuk build dan pengujian dua profil. Periksa [PROGRESS.md](PROGRESS.md) untuk bukti terbaru.

@@ -1,0 +1,91 @@
+name: Sekat Release
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full commit SHA already tested on main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Require successful Android and emulator runs for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          echo "### Sekat release · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          for workflow in android.yml emulator.yml; do
+            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" \
+              --branch main --commit "$GITHUB_SHA" --event push --limit 1 \
+              --json headSha,conclusion,url)
+            jq -e --arg sha "$GITHUB_SHA" '.[0].headSha == $sha and .[0].conclusion == "success"' <<<"$result"
+            jq -r '.[0].url' <<<"$result" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.6.0'
+          cache-read-only: true
+      - name: Prepare SDK and disposable emulator
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.2" "build-tools;36.0.0" "emulator" \
+            "system-images;android-36;google_apis;x86_64"
+      - name: Lint and build optimized release
+        run: gradle --no-daemon --max-workers=2 :app:lintRelease :app:assembleRelease :app:bundleRelease
+      - name: Verify manifest and sign installable internal copy
+        id: package
+        run: bash .github/scripts/package_release.sh
+      - name: Install actual release APK and check cold launch and restart
+        env:
+          VARIANT: release
+          EMULATOR_GPU: swiftshader
+          RELEASE_APK: ${{ steps.package.outputs.apk }}
+        run: bash .github/scripts/emulator.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.apk }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Sekat-${{ steps.package.outputs.version }}-unsigned
+          path: |
+            dist/*-unsigned.apk
+            dist/*-unsigned.aab
+            dist/SHA256SUMS
+            dist/SOURCE
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Sekat-release-reports
+          path: |
+            app/build/reports/lint-results-release.*
+            evidence/report.md
+            dist/SHA256SUMS
+            dist/SOURCE
+          retention-days: 14
+          if-no-files-found: warn

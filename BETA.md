@@ -11,12 +11,14 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 
 ## Skenario otomatis
 
+Sejak 0.3.0, tiga skenario tambahan menguji logout dari tab anak dan dua sisi transaksi hapus yang terputus di antara proses. Setelah 22 tahap, ukur secara terpisah persistensi 50 konteks WebView baru yang belum dikunjungi. Laporkan nama yang hilang, penyimpanan kosong dan jumlah penanda yang bertahan. Penanda milik profil lain selalu menggagalkan tes. Hasil konteks tanpa kunjungan tidak menggantikan syarat lulus 50 profil aktif yang membuka dokumen satu per satu.
+
 Untuk 50 profil, buka dokumen uji satu per satu. Periksa cookie halaman, localStorage, IndexedDB dan Cache Storage di origin yang sama. Pertahankan data B. Setelah kunjungan, tulis penanda cookie tambahan di path terpisah melalui API setiap profil. Hentikan proses sesudah flush terakhir. Sebelum membuka profil, cek seluruh nama di ProfileStore, lalu baca penanda dan dokumen dalam urutan terbalik. Jangan menyimpan nilai cookie dalam laporan. Pengujian WebView yang baru dibuat tanpa pernah membuka dokumen dicatat terpisah.
 
 | Lingkup | Bukti yang diperlukan |
 |---|---|
 | JVM | 32 kasus, termasuk kapasitas, rantai tab pembuka, reset dengan kunci, timeout, pin, batas cache, tekanan memori dan callback terlambat. |
-| AVD debug | 19 tahap pada satu instalasi. Uji penyimpanan A/B, tautan ke tab anak, pemulihan draf, penghapusan, Monitor, tekanan RAM, 50 konteks sebelum dan sesudah restart, pemulihan Activity dan teks 200%. |
+| AVD debug | 22 tahap pada satu instalasi. Uji penyimpanan A/B, tautan ke tab anak, pemulihan draf, penghapusan, Monitor, tekanan RAM, 50 konteks sebelum dan sesudah restart, pemulihan Activity dan teks 200%. |
 | Privasi APK | Periksa manifest release setelah penggabungan dependensi. Validasi izin dan komponen yang diekspor, kebijakan backup, larangan HTTP dan debugging. |
 | AVD pengukuran | Varian benchmark mewarisi release dengan kunci debug sementara. Sepuluh durasi dari awal proses hingga frame daftar siap, sepuluh perpindahan sampai callback visual WebView, statistik deadline serta penjumlahan PSS aplikasi dan proses WebView terisolasi pada AVD khusus. |
 | Beban | 1, 3, 5 dokumen dari halaman uji sama selama 20 detik tiap skenario. Uji semua tiket masih hidup sesudah interval. Batas normal tiga, varian pengukuran lima. Estimasi baterai UID dari Android dilaporkan bila positif. NA berarti tidak tersedia. |
@@ -36,6 +38,19 @@ Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 
 AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. Catat jumlah inti host, renderer aktual, waktu Activity, data dan komposisi sebelum commit frame dashboard. Setelah sepuluh ekspansi dan sepuluh pembukaan fullscreen, ukur sepuluh pergerakan satu kotak Android dalam jendela yang sama. Laporkan durasi dan keterlambatan asli tanpa mengurangi hasil dengan biaya pembanding.
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
+
+## Verifikasi 29 Desember 2026 · bc6c7ab
+
+Kandidat internal 0.3.0-beta02. [Android](https://github.com/pandjiSTR/sekat/actions/runs/52369577633) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52369577721) lulus. Laporan JVM 32/32, lint 0 galat dan 11 peringatan. Manifest APK release lulus pemeriksaan izin, ekspor komponen, backup, HTTP dan debugging. Seluruh 19 tahap fungsional lulus. Lihat batas hasil 50 profil di [PHASE0.md](PHASE0.md).
+
+API 36 x86_64, RAM 3072 MiB, dua inti AVD, empat inti host, WebView 133.0.6943.137. Waktu dalam ms dari 10 sampel per kondisi. Kolom frame menyatakan jumlah terlambat dibanding seluruh frame terukur.
+
+| Renderer | Biasa median / p95 | ART median / p95 | Hangat median / p95 | Ekspansi | Fullscreen | Satu View |
+|---|---:|---:|---:|---:|---:|---:|
+| SwiftShader | 1805,5 / 2426 | 1656,5 / 1919 | 144 / 186 | 107/119 | 81/104 | 74/172 |
+| ANGLE SwiftShader | 2051 / 2871 | 1362 / 2494 | 286 / 336 | 71/73 | 54/54 | 70/77 |
+
+Target pindah sesi 350 ms tercapai. Target startup 1500 ms dan kelancaran belum tercapai. Pada beban 1/3/5 halaman selama 20 detik, frame tertua berusia 309/732/823 ms di SwiftShader dan 388/1047/1137 ms di ANGLE. Batas aplikasi biasa tetap tiga. Belum ada pengukuran konsumsi fisik atau penandatanganan produksi.
 
 ## Verifikasi 29 Desember 2026 · b315fa4
 

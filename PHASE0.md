@@ -55,6 +55,12 @@ Pada [dcc6674](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) ketu
 - Gunakan **Edit profil** untuk menguji nama dan avatar. **Pin sesi** memberi prioritas retensi. **Hapus data profil** membutuhkan konfirmasi.
 - Login dilakukan di halaman [Muse.ai](https://muse.ai/) asli. Halaman publik menampilkan metode email atau nomor ponsel saat diperiksa. Gunakan email uji bila tersedia dan catat metode lain secara terpisah. Jika penyedia membatasi login tertanam, catat batas tersebut. Jangan mengakali pembatasan, menyalin cookie atau mengirim kredensial ke pengembang.
 
+## Bukti emulator 29 Desember 2026
+
+Pada [bc6c7ab](https://github.com/pandjiSTR/sekat/actions/runs/52369577721), 19 skenario berjalan di satu instalasi WebView 133.0.6943.137 API 36. Gestur pada tautan dengan target baru menghasilkan permintaan konfirmasi. Tab anak memakai UUID pembuka. Setelah dua langkah Back, WebView semula dan isi draf masih ada. Uji hapus data A memastikan UUID lama hilang dari registri, UUID baru kosong dan data B tetap ada. Uji hapus kartu terpisah juga memeriksa pembatalan.
+
+Keempat penyimpanan halaman serta penanda cookie pada path terpisah cocok di 50 profil sebelum dan sesudah restart. Pengujian ini membuka dokumen sintetis di setiap profil. Pada [89fce34](https://github.com/pandjiSTR/sekat/actions/runs/52367692333), skenario sebelumnya langsung membuat WebView dan menulis penanda tanpa membuka dokumen di semua profil. Slot 48 gagal saat dibaca setelah restart. Hasilnya belum membedakan penanda hilang dari penanda salah. Kasus tersebut masih terbuka. Belum ada hasil login nyata, penghapusan fisik disk atau pengujian HP.
+
 ## Matriks manual per SHA
 
 Salin tabel untuk setiap kombinasi SHA, perangkat dan engine. Rekam model, versi OS, RAM, versi engine, waktu, langkah yang berbeda, hasil dan kendala. Gunakan **lulus**, **gagal**, **belum diuji** atau **tidak didukung**. Simpan hanya hasil komparasi tanpa isi cookie, data akun, token, URL sensitif, percakapan atau screenshot pengguna.

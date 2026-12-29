@@ -40,7 +40,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current as MainActivity
     val unlocked = members.filterNot(model::locked).map { it.id }
-    val active = model.canRender && !model.busy && model.supported
+    val active = model.canRender && !model.busy && model.supported && !model.chooseTab
     LaunchedEffect(state, ordered, unlocked, active, focus, layout, model.openTabs) {
         if (!active) return@LaunchedEffect
         snapshotFlow { state.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
@@ -62,17 +62,18 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
             SettingsButton(settings)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep the grid viewport stable when a pinned tab prevents another preview.
+            if (active && model.monitorFull) {
+                TextButton(onClick = { model.chooseTab = true }) {
+                    Text(tr("Kapasitas penuh · Kelola tab", "At capacity · Manage tabs"))
+                }
+            }
             listOf("focus" to tr("Fokus", "Focus"), "stack" to tr("Tumpuk", "Stack"),
                 "grid" to tr("Kisi", "Grid")).forEach { (key, label) ->
                 GroupFilter(label, layout == key) {
                     model.preference("monitor", key)
                     scope.launch { state.scrollToItem(0) }
                 }
-            }
-        }
-        if (active && model.monitorFull) {
-            TextButton(onClick = { model.chooseTab = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Kapasitas penuh · Kelola tab", "At capacity · Manage tabs"))
             }
         }
         if (members.isEmpty()) {
