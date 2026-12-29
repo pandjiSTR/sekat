@@ -2,14 +2,21 @@
 
 Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belum dirilis** sampai ada rilis aktual. Saat merilis, pindahkan entri terkait ke versi dan tanggal rilis. Catat pekerjaan berjalan di [PROGRESS.md](PROGRESS.md) dan alasan teknis di [DECISIONS.md](DECISIONS.md).
 
-## Belum dirilis
+## Belum dirilis · 0.3.1
 
-### 29 Desember 2026 · 0.3.0 · Persiapan release internal
+- Tambahkan pemeriksaan privasi perangkat tanpa akses koordinat atau data profil di Pengaturan.
+- Periksa kompatibilitas pembaruan dari 0.3.0 melalui pin profil dan tampilan kisi di emulator.
+- Siapkan verifikasi tanda tangan APK dan AAB dengan kunci uji sekali pakai serta job terpisah untuk kunci tetap opsional.
+
+## 29 Desember 2026 · 0.3.0 · Release internal
 
 - Sembunyikan pratinjau seluruh profil ketika tab anak membuka jalur logout atau menerima HTTP 401 untuk dokumen utama. Buang juga hasil capture yang terlambat.
 - Pulihkan pemantauan saat dialog kapasitas ditutup. Pertahankan tinggi area kartu ketika kontrol kapasitas muncul.
 - Uji logout antar-tab, pemulihan transaksi hapus setelah proses terhenti dan persistensi konteks tanpa kunjungan.
-- Siapkan APK release uji internal, APK dan AAB tanpa tanda tangan, pemeriksaan SHA, verifikasi tanda tangan dan pengujian peluncuran release di CI.
+- [Release internal 1220291](https://github.com/pandjiSTR/sekat/actions/runs/52469254245) menghasilkan APK uji, APK dan AAB tanpa tanda tangan. Dua peluncuran release di emulator berhasil. Kunci tetap dan validasi perangkat fisik masih diperlukan sebelum distribusi.
+- Rapikan direktori ikon launcher tanpa mengganti aset. Perbaiki tes agar menunggu navigasi halaman baru pada WebView yang digunakan kembali.
+
+## Riwayat kandidat internal
 
 ### 29 Desember 2026 · 0.3.0-beta02
 

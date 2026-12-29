@@ -6,6 +6,10 @@ on:
         description: Full commit SHA already tested on main
         required: true
         type: string
+      permanent:
+        description: Also sign with the protected sekat-signing environment (no publication)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,8 +19,19 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      apk_hash: ${{ steps.package.outputs.apk_hash }}
+      bundle_hash: ${{ steps.package.outputs.bundle_hash }}
+    env:
+      PREVIOUS_SHA: 1220291cb7d5e39f2d9b20aa34c2fc9627047ff5
     steps:
+      - name: Require configured certificate pin for permanent signing
+        if: inputs.permanent
+        env:
+          PIN: ${{ vars.SEKAT_CERT_SHA256 }}
+        run: '[[ "$PIN" =~ ^[[:xdigit:]]{64}$ ]]'
       - name: Require successful Android and emulator runs for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,10 +68,21 @@ jobs:
             "system-images;android-36;google_apis;x86_64"
       - name: Lint and build optimized release
         run: gradle --no-daemon --max-workers=2 :app:lintRelease :app:assembleRelease :app:bundleRelease
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.PREVIOUS_SHA }}
+          path: previous-source
+          persist-credentials: false
+      - name: Rebuild 0.3.0 as the upgrade baseline
+        working-directory: previous-source
+        run: |
+          test "$(git rev-parse HEAD)" = "$PREVIOUS_SHA"
+          echo "- Upgrade from 0.3.0 · $PREVIOUS_SHA" >> "$GITHUB_STEP_SUMMARY"
+          gradle --no-daemon --max-workers=2 :app:assembleRelease
       - name: Verify manifest and sign installable internal copy
         id: package
         run: bash .github/scripts/package_release.sh
-      - name: Install actual release APK and check cold launch and restart
+      - name: Test fresh launches and in-place upgrade from 0.3.0
         env:
           VARIANT: release
           EMULATOR_GPU: swiftshader
@@ -89,3 +115,58 @@ jobs:
             dist/SOURCE
           retention-days: 14
           if-no-files-found: warn
+
+  sign:
+    if: inputs.permanent && github.ref == 'refs/heads/main'
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: sekat-signing
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: .github/scripts/sign_distribution.sh
+      - name: Verify source and both unsigned files from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_HASH: ${{ needs.release.outputs.apk_hash }}
+          BUNDLE_HASH: ${{ needs.release.outputs.bundle_hash }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "Sekat-$VERSION-unsigned" --dir unsigned
+          test "$(cat unsigned/SOURCE)" = "$GITHUB_SHA"
+          printf '%s  %s\n' "$APK_HASH" "unsigned/Sekat-$VERSION-unsigned.apk" \
+            "$BUNDLE_HASH" "unsigned/Sekat-$VERSION-unsigned.aab" | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          mkdir signed
+          cp unsigned/SOURCE signed/
+      - name: Sign and verify the protected build
+        env:
+          SEKAT_CERT_SHA256: ${{ vars.SEKAT_CERT_SHA256 }}
+          SEKAT_KEYSTORE_BASE64: ${{ secrets.SEKAT_KEYSTORE_BASE64 }}
+          SEKAT_KEY_ALIAS: ${{ secrets.SEKAT_KEY_ALIAS }}
+          SEKAT_STORE_PASSWORD: ${{ secrets.SEKAT_STORE_PASSWORD }}
+          SEKAT_KEY_PASSWORD: ${{ secrets.SEKAT_KEY_PASSWORD }}
+        run: |
+          export PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          bash .github/scripts/sign_distribution.sh "unsigned/Sekat-$VERSION-unsigned" "signed/Sekat-$VERSION"
+      - name: Record signed checksums
+        working-directory: signed
+        run: sha256sum ./*.apk ./*.aab > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Sekat-${{ needs.release.outputs.version }}-signed
+          path: |
+            signed/*.apk
+            signed/*.aab
+            signed/SOURCE
+            signed/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

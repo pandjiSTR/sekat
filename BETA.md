@@ -11,14 +11,18 @@ Kandidat internal. Semua pengujian otomatis hanya berjalan di GitHub Actions. Co
 
 ## Skenario otomatis
 
-Sejak 0.3.0, tiga skenario tambahan menguji logout dari tab anak dan dua sisi transaksi hapus yang terputus di antara proses. Setelah 22 tahap, ukur secara terpisah persistensi 50 konteks WebView baru yang belum dikunjungi. Laporkan nama yang hilang, penyimpanan kosong dan jumlah penanda yang bertahan. Penanda milik profil lain selalu menggagalkan tes. Hasil konteks tanpa kunjungan tidak menggantikan syarat lulus 50 profil aktif yang membuka dokumen satu per satu.
+Pada 0.3.1, satu tahap tambahan menguji **Pengaturan → Periksa perangkat** setelah pencabutan izin lokasi. Cocokkan kunci layar dengan Android, periksa flag layar dan backup serta versi aplikasi dan WebView. Pada HP, ulangi setelah mengganti izin di Android lalu kembali ke dialog. Periksa juga pembacaan label dengan TalkBack.
+
+Uji release dimulai dengan dua peluncuran pada instalasi bersih. Di AVD yang sama, pasang ulang versi dasar 0.3.0, sematkan A saja dan ubah daftar ke kisi. Pasang versi baru dengan `adb install -r` dan cek ulang status kedua profil serta tampilan setelah dua peluncuran. Kedua versi dibangun dan ditandatangani di run yang sama. Login dan data situs di HP tetap memerlukan verifikasi tersendiri.
+
+Sejak 0.3.0, tiga skenario tambahan menguji logout dari tab anak dan dua sisi transaksi hapus yang terputus di antara proses. Setelah seluruh tahap utama, ukur secara terpisah persistensi 50 konteks WebView baru yang belum dikunjungi. Laporkan nama yang hilang, penyimpanan kosong dan jumlah penanda yang bertahan. Penanda milik profil lain selalu menggagalkan tes. Hasil konteks tanpa kunjungan tidak menggantikan syarat lulus 50 profil aktif yang membuka dokumen satu per satu.
 
 Untuk 50 profil, buka dokumen uji satu per satu. Periksa cookie halaman, localStorage, IndexedDB dan Cache Storage di origin yang sama. Pertahankan data B. Setelah kunjungan, tulis penanda cookie tambahan di path terpisah melalui API setiap profil. Hentikan proses sesudah flush terakhir. Sebelum membuka profil, cek seluruh nama di ProfileStore, lalu baca penanda dan dokumen dalam urutan terbalik. Jangan menyimpan nilai cookie dalam laporan. Pengujian WebView yang baru dibuat tanpa pernah membuka dokumen dicatat terpisah.
 
 | Lingkup | Bukti yang diperlukan |
 |---|---|
 | JVM | 32 kasus, termasuk kapasitas, rantai tab pembuka, reset dengan kunci, timeout, pin, batas cache, tekanan memori dan callback terlambat. |
-| AVD debug | 22 tahap pada satu instalasi. Uji penyimpanan A/B, tautan ke tab anak, pemulihan draf, penghapusan, Monitor, tekanan RAM, 50 konteks sebelum dan sesudah restart, pemulihan Activity dan teks 200%. |
+| AVD debug | 23 tahap pada satu instalasi. Uji penyimpanan A/B, tautan ke tab anak, pemulihan draf, penghapusan, Monitor, tekanan RAM, 50 konteks sebelum dan sesudah restart, pemulihan Activity dan teks 200%. |
 | Privasi APK | Periksa manifest release setelah penggabungan dependensi. Validasi izin dan komponen yang diekspor, kebijakan backup, larangan HTTP dan debugging. |
 | AVD pengukuran | Varian benchmark mewarisi release dengan kunci debug sementara. Sepuluh durasi dari awal proses hingga frame daftar siap, sepuluh perpindahan sampai callback visual WebView, statistik deadline serta penjumlahan PSS aplikasi dan proses WebView terisolasi pada AVD khusus. |
 | Beban | 1, 3, 5 dokumen dari halaman uji sama selama 20 detik tiap skenario. Uji semua tiket masih hidup sesudah interval. Batas normal tiga, varian pengukuran lima. Estimasi baterai UID dari Android dilaporkan bila positif. NA berarti tidak tersedia. |
@@ -38,6 +42,19 @@ Jalankan kedua benchmark pada API 36, empat inti, RAM 3072 MiB dan profil Pixel 
 AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. Catat jumlah inti host, renderer aktual, waktu Activity, data dan komposisi sebelum commit frame dashboard. Setelah sepuluh ekspansi dan sepuluh pembukaan fullscreen, ukur sepuluh pergerakan satu kotak Android dalam jendela yang sama. Laporkan durasi dan keterlambatan asli tanpa mengurangi hasil dengan biaya pembanding.
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
+
+## Release internal 0.3.0 · 29 Desember 2026
+
+[Kode 6 pada 1220291](https://github.com/pandjiSTR/sekat/commit/1220291cb7d5e39f2d9b20aa34c2fc9627047ff5) lulus [build](https://github.com/pandjiSTR/sekat/actions/runs/52467776874), [pengujian emulator](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) dan [pengemasan](https://github.com/pandjiSTR/sekat/actions/runs/52469254245). APK internal memakai tanda tangan sementara v3. SHA-256 `713917ae90e843c9f1192daec300f76b4e4bf4783900daa7034ae8513f2d9c70` cocok dengan digest artifact. Setelah memasang APK di emulator, CI memeriksa Profil A, Profil B, tambah profil, Pengaturan dan peluncuran ulang. Artifact release tersedia sampai 12 Januari 2027 sekitar 07.06 UTC. Penghapusan instalasi dapat menghilangkan seluruh sesi lokal. Jangan gunakan kunci internal untuk pembaruan produksi.
+
+Hasil benchmark AVD API 36, dua inti, RAM 3072 MiB, 1080 × 2400, WebView 133.0.6943.137. Waktu median / p95 dari 10 sampel dalam ms. Kolom frame menyatakan jumlah terlambat dibagi jumlah terukur.
+
+| Renderer | Biasa | ART | Hangat | Ekspansi | Fullscreen | Satu View |
+|---|---:|---:|---:|---:|---:|---:|
+| SwiftShader | 2492,5 / 3073 | 1791 / 2610 | 183 / 310 | 98/110 | 77/88 | 98/146 |
+| ANGLE SwiftShader | 1939 / 2977 | 1692 / 2518 | 263 / 353 | 76/77 | 56/56 | 69/74 |
+
+P95 perpindahan memenuhi target 350 ms hanya di SwiftShader. Startup 1500 ms dan kelancaran belum terpenuhi. Uji perangkat fisik dan kesiapan produksi tetap terbuka. Temuan registri konteks tanpa kunjungan ada di [PHASE0.md](PHASE0.md).
 
 ## Verifikasi 29 Desember 2026 · bc6c7ab
 

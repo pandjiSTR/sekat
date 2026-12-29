@@ -53,12 +53,27 @@ report "- $(adb shell dumpsys SurfaceFlinger | grep 'GLES:' | head -1 || true)"
 package=id.sekat.app
 if [[ "$VARIANT" == release ]]; then
   test -s "$RELEASE_APK"
-  adb install "$RELEASE_APK"
-  for attempt in 1 2; do
+  test -s "$RUNNER_TEMP/previous.apk"
+  launch_release() {
     adb shell am force-stop "$package"
     timeout 60s adb shell am start -W -n "$package/.MainActivity" | grep -F 'Status: ok'
-    python3 .github/scripts/check_release_ui.py
+    python3 .github/scripts/check_release_ui.py "$1"
+  }
+  # The clean-install case runs before any upgrade data is created.
+  adb install "$RELEASE_APK"
+  for attempt in 1 2; do
+    launch_release fresh
     report "- PASS · release launch $attempt · dashboard and settings"
+  done
+  adb uninstall "$package"
+  adb install "$RUNNER_TEMP/previous.apk"
+  launch_release seed
+  report "- PASS · 0.3.0 · grid enabled, A pinned, B unpinned"
+  adb shell am force-stop "$package"
+  adb install -r "$RELEASE_APK"
+  for attempt in 1 2; do
+    launch_release upgraded
+    report "- PASS · after upgrade $attempt · grid and both pin states retained"
   done
   exit 0
 fi
@@ -202,6 +217,7 @@ exercise monitorJourney
 adb exec-out run-as "$package" cat cache/monitor.png > evidence/monitor.png
 file evidence/monitor.png | grep -q 'PNG image data'
 exercise memoryPressure
+exercise devicePrivacy
 exercise createBatch
 exercise restoreFifty
 exercise seedFiftyContexts
@@ -213,7 +229,7 @@ adb shell settings put system font_scale 2.0
 exercise largeTextDashboard
 adb exec-out run-as "$package" cat cache/large-text.png > evidence/large-text.png
 file evidence/large-text.png | grep -q 'PNG image data'
-report "- 22 instrumentation runs passed on the same installation."
+report "- 23 instrumentation runs passed on the same installation."
 # Provider-only observation, separate from the 50 real document journeys above.
 exercise seedUnvisited
 exercise measureUnvisited

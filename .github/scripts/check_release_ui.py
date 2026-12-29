@@ -1,6 +1,7 @@
-"""Read only the synthetic first-run UI on the offline, disposable release emulator."""
+"""Exercise synthetic profiles on the offline, disposable release emulator."""
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -29,8 +30,32 @@ def wait_for(*labels):
     raise SystemExit("Release UI did not expose the expected controls: " + ", ".join(labels))
 
 
-settings = wait_for("Pengaturan", "Profil A", "Profil B", "Tambah profil")
-x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", settings.attrib["bounds"]))
-adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
-wait_for("Tampilan", "Bahasa", "Tutup")
-adb("shell", "rm", "-f", "/data/local/tmp/sekat-release.xml")
+def tap(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.attrib["bounds"]))
+    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+
+
+def check(mode):
+    default = ("Pengaturan", "Profil A", "Profil B", "Tambah profil")
+    if mode == "fresh":
+        tap(wait_for(*default, "Tampilan kisi"))
+        wait_for("Tampilan", "Bahasa", "Tutup")
+        return
+    if mode == "seed":
+        tap(wait_for("Menu Profil A", "Tampilan kisi", *default))
+        tap(wait_for("Pin sesi"))
+        tap(wait_for("Tampilan kisi", *default))
+    elif mode != "upgraded":
+        raise ValueError("Unexpected release check")
+    # A changed grid preference and a non-default pin exercise different stores.
+    for name, action in (("Profil A", "Lepas pin"), ("Profil B", "Pin sesi")):
+        tap(wait_for("Menu " + name, "Tampilan daftar", *default))
+        wait_for(action)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(*default)
+
+
+try:
+    check(sys.argv[1])
+finally:
+    adb("shell", "rm", "-f", "/data/local/tmp/sekat-release.xml")

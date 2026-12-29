@@ -57,6 +57,10 @@ Pada [dcc6674](https://github.com/pandjiSTR/sekat/actions/runs/52142456112) ketu
 
 ## Bukti emulator 29 Desember 2026
 
+[1220291](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) menyelesaikan 22 tahap aplikasi. Logout melalui navigasi di tab anak membuang frame profil yang sama, mempertahankan frame B dan menahan capture hingga navigasi baru. Pemulihan transaksi setelah penghentian proses menghilangkan kedua UUID lama dan membuat satu pengganti sesuai tindakan RESET. DELETE tidak membuat pengganti.
+
+Pada pengukuran terpisah, nama 50 konteks WebView sintetis yang dibuat tanpa memuat halaman tidak ditemukan dalam registri setelah proses segera dihentikan. Tidak ada nama yang dibuat ulang oleh pembaca uji. Data cookie pada nama yang hilang tidak dapat diperiksa. Aplikasi tetap membuat WebView saat pengguna membuka situs. Semua 50 profil yang telah membuka dokumen lolos pemeriksaan empat penyimpanan dan penanda terpisah setelah restart. Ini belum membuktikan dukungan login Muse.ai.
+
 Pada [bc6c7ab](https://github.com/pandjiSTR/sekat/actions/runs/52369577721), 19 skenario berjalan di satu instalasi WebView 133.0.6943.137 API 36. Gestur pada tautan dengan target baru menghasilkan permintaan konfirmasi. Tab anak memakai UUID pembuka. Setelah dua langkah Back, WebView semula dan isi draf masih ada. Uji hapus data A memastikan UUID lama hilang dari registri, UUID baru kosong dan data B tetap ada. Uji hapus kartu terpisah juga memeriksa pembatalan.
 
 Keempat penyimpanan halaman serta penanda cookie pada path terpisah cocok di 50 profil sebelum dan sesudah restart. Pengujian ini membuka dokumen sintetis di setiap profil. Pada [89fce34](https://github.com/pandjiSTR/sekat/actions/runs/52367692333), skenario sebelumnya langsung membuat WebView dan menulis penanda tanpa membuka dokumen di semua profil. Slot 48 gagal saat dibaca setelah restart. Hasilnya belum membedakan penanda hilang dari penanda salah. Kasus tersebut masih terbuka. Belum ada hasil login nyata, penghapusan fisik disk atau pengujian HP.

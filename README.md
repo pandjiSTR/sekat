@@ -20,9 +20,17 @@ Ketuk kartu untuk membuka profil atau panah untuk melihat preview. Di browser, k
 
 Jalankan **Sekat Release** dari GitHub Actions pada main dengan `source_sha` lengkap sesudah Sekat Android dan Sekat Emulator lulus pada commit itu. Runner membangun release dengan R8, memeriksa manifest dan alignment, memverifikasi tanda tangan serta memasang dan membuka APK dua kali pada AVD bersih. Artifact tersimpan 14 hari.
 
-- **Sekat-0.3.0-release-internal.apk** dapat dipasang untuk uji internal. Tiap run membuat kunci sementara yang berbeda. Gunakan perangkat uji tanpa instalasi Sekat lain. Menghapus instalasi menghapus data lokal.
-- **Sekat-0.3.0-unsigned** memuat APK dan AAB tanpa tanda tangan untuk proses signing tetap, SHA sumber dan checksum. Simpan kunci produksi di luar repo, log dan artifact. Periksa [panduan signing Android](https://developer.android.com/studio/publish/app-signing) sebelum distribusi.
+- **Sekat-0.3.1-release-internal.apk** dapat dipasang untuk uji internal. Tiap run membuat kunci sementara yang berbeda. Gunakan perangkat uji tanpa instalasi Sekat lain. Menghapus instalasi menghapus data lokal.
+- **Sekat-0.3.1-unsigned** memuat APK dan AAB tanpa tanda tangan untuk proses signing tetap, SHA sumber dan checksum. Simpan kunci produksi di luar repo, log dan artifact. Periksa [panduan signing Android](https://developer.android.com/studio/publish/app-signing) sebelum distribusi.
 - **Sekat-release-reports** menyimpan hasil lint, pemeriksaan peluncuran dan checksum. Tidak ada publikasi otomatis.
+
+Runner juga membangun ulang 0.3.0 dari commit terkunci dan menandatangani kedua versi dengan kunci sementara yang sama. Uji pembaruan ini hanya berlaku di runner. APK internal lama dari run lain tidak dapat ditimpa dengan APK internal baru.
+
+### Penandatanganan tetap opsional
+
+Biarkan `permanent` nonaktif untuk pengujian. Sebelum mengaktifkannya, pemilik harus menyiapkan environment GitHub `sekat-signing` dengan pembatasan ke main dan persetujuan reviewer. Simpan `SEKAT_KEYSTORE_BASE64` (satu baris), `SEKAT_KEY_ALIAS`, `SEKAT_STORE_PASSWORD` dan `SEKAT_KEY_PASSWORD` hanya sebagai secrets environment itu. Isi variabel repositori `SEKAT_CERT_SHA256` dengan fingerprint SHA-256 sertifikat penanda tangan berupa 64 digit heksadesimal tanpa pemisah. Simpan cadangan kunci di tempat aman terpisah.
+
+Tinjau SHA dan workflow sebelum menyetujui job. Job terpisah memeriksa sumber dan checksum APK serta AAB, menandatangani keduanya dan mencocokkan sertifikat APK serta alias AAB. Artifact `Sekat-0.3.1-signed` hanya dibuat jika semua pemeriksaan berhasil. Pengguna yang dapat membaca artifact dapat mengunduh biner bertanda tangan. Pastikan distribusi tersebut memang disetujui sebelum menjalankan opsi ini di repositori publik.
 
 Kandidat ini masih memerlukan pemeriksaan login dan perangkat fisik di [PHASE0.md](PHASE0.md) serta evaluasi performa di [BETA.md](BETA.md).
 

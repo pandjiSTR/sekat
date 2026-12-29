@@ -578,6 +578,31 @@ class WebViewJourneyTest {
         storage(second, "B")
     }
 
+    @Test fun devicePrivacy() {
+        val secureLock = main {
+            ui.activity.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
+        }
+        icon("Pengaturan")
+        ui.onNodeWithText("Periksa perangkat").performScrollTo().performClick()
+        ui.onNodeWithText("Privasi perangkat").assertIsDisplayed()
+        for (label in listOf(
+            "Sekat ${BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE}",
+            "WebView · ${checkNotNull(WebView.getCurrentWebViewPackage()).versionName}",
+            "Profil terpisah didukung",
+            if (secureLock) "Kunci layar tersedia" else "Kunci layar belum diatur",
+            "Tangkapan layar diblokir",
+            "Pencadangan aplikasi nonaktif",
+            "Izin lokasi Android belum diberikan",
+        )) ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        text("Selesai")
+        ui.onNodeWithText("Privasi perangkat").assertDoesNotExist()
+        if (!secureLock) {
+            ui.onNodeWithText("Kunci aplikasi").performScrollTo().assertIsOff().performClick()
+            ui.onNodeWithText("Kunci aplikasi").assertIsOff()
+            check(!main { model.requiresUnlock })
+        }
+    }
+
     @Test fun appearanceAndPrivacy() {
         check(model.monitorIds == setOf(profile(0).id) && model.mode == "grid")
         check(main { ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 })

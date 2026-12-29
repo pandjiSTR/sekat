@@ -169,6 +169,12 @@ Atas permintaan pengguna, implementasikan fase 2–3 sebelum memicu pengujian. P
 
 Permintaan versi release menghasilkan 0.3.0 dengan kode 6. Pengemasan hanya dipicu manual di main setelah kedua workflow lulus pada SHA yang sama. Kunci permanen tidak dikonfigurasi. APK internal ditandatangani kunci sementara yang dibuat dan dibuang di runner. Sertakan APK dan AAB tanpa tanda tangan untuk pengelola rilis. Jangan memublikasikan versi ini atau menyertakan kunci dalam artifact. Prosedur mengikuti [penandatanganan APK](https://developer.android.com/tools/apksigner).
 
+## D28 · Uji pembaruan dan pemisahan kunci
+
+29 Desember 2026 · Fase 3B · Dipilih untuk 0.3.1. Kunci sementara D27 tidak disimpan. Bangun ulang [0.3.0](https://github.com/pandjiSTR/sekat/commit/1220291cb7d5e39f2d9b20aa34c2fc9627047ff5) dan gunakan satu identitas sementara untuk menguji [pembaruan di tempat](https://developer.android.com/tools/adb) di AVD. Periksa pin kedua profil (Room) dan tampilan kisi (DataStore) tanpa menghapus data di antara kedua versi. Pengujian ini tidak mengukur persistensi login situs.
+
+Gunakan skrip yang sama untuk menguji tanda tangan APK dan AAB sementara dan untuk job opsional dengan kunci tetap. Job kedua menunggu keberhasilan pengujian, memeriksa checksum dari job pertama, memakai [environment terproteksi](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) dan tidak menjalankan Gradle. Kunci tetap tidak tersedia di sesi ini. Hindari publikasi dan penggunaan kunci tetap sampai hak distribusi dan akses artifact disetujui.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.
