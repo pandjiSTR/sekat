@@ -145,8 +145,12 @@ exercise() {
   fi
 }
 if [[ "$VARIANT" == benchmark ]]; then
-  # Keep one host CPU available to the guest when software rasterization saturates the host.
-  python3 .github/scripts/benchmark_cpus.py "$emulator_pid" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
+  # ANGLE regressed with fewer host CPUs for its renderer. Keep its default scheduling.
+  if [[ "$EMULATOR_GPU" == swiftshader ]]; then
+    python3 .github/scripts/benchmark_cpus.py "$emulator_pid" | tee -a evidence/report.md "$GITHUB_STEP_SUMMARY"
+  else
+    report "- Default scheduling · $EMULATOR_GPU"
+  fi
   # Keep the first fresh-install sample, but let OS provisioning settle first.
   sleep 30
   adb shell dumpsys battery unplug

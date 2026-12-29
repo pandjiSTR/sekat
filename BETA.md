@@ -43,6 +43,17 @@ AVD menggunakan dua inti tamu dengan resolusi, RAM dan skala animasi yang sama. 
 
 Periksa juga WebView yang sama, penanda dokumen, penyimpanan B dan status kunci A setelah Activity dibuat ulang. Setelah pemulihan 50 profil, gunakan skala font 2,0 pada AVD debug. Periksa ukuran minimum tiga tombol utama, akses pengaturan, pencarian dan gulir ke Tim 48. Tinjau gambar large-text.png dari artifact. TalkBack dan perubahan orientasi fisik tetap membutuhkan perangkat.
 
+## Pengukuran runner 3f24d37 · 29 Desember 2026
+
+[Pengukuran ulang](https://github.com/pandjiSTR/sekat/actions/runs/52492737619) memakai source aplikasi 0.3.2 tanpa perubahan. Kedua thread tamu tetap memiliki akses ke empat CPU host. Sebanyak 80 worker emulator SwiftShader dan 78 worker emulator ANGLE dibatasi ke tiga CPU. Durasi median / p95 dari sepuluh sampel dalam ms.
+
+| Backend | Biasa | ART | Sesi hangat | Terlambat ekspansi | Fullscreen | Kontrol |
+|---|---|---|---|---|---|---|
+| SwiftShader | 1551,5 / 2521 | 1445,5 / 1738 | 150 / 185 | 101/122 | 85/113 | 74/164 |
+| ANGLE | 2389,5 / 3780 | 1704,5 / 2353 | 323 / 395 | 71/72 | 51/51 | 67/72 |
+
+Sampel p95 instalasi biasa SwiftShader memakai 1376 ms setelah komposisi sampai pengiriman frame, ANGLE memakai 2323 ms. Waktu GPU rata-rata untuk animasi kontrol satu View mencapai 25,19 dan 51,02 ms. Pada ANGLE, p95 perpindahan melampaui target setelah pembatasan. Pulihkan penjadwalan standar untuk ANGLE. Variasi CPU host membatasi perbandingan antar-run.
+
 ## Prarilis 0.3.2 · 29 Desember 2026
 
 [Android](https://github.com/pandjiSTR/sekat/actions/runs/52489091309) dan [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52489091290) di c71aca3 berhasil. Dua timeout dari d4382a9 tidak berulang. Sebanyak 32 tes JVM dan 23 tahap instrumentasi lulus. WebView 133.0.6943.137 mempertahankan 50 profil yang telah membuka dokumen. Pada uji terpisah semua nama konteks tanpa kunjungan hilang setelah proses langsung dihentikan.

@@ -95,7 +95,8 @@ Pada 29 Desember 2026, GitHub Actions memverifikasi Room v4, pemisahan hapus dat
 ### Fase 3 · Beta publik
 
 - [x] c71aca3 — Unduhan langsung melalui prarilis GitHub, status HTTP 200, nama berkas dan ukuran benar, SHA-256 sama dengan APK yang diuji. Tag mengarah ke SHA yang dibangun.
-- [ ] Verifikasi ulang kontensi host D31. Startup biasa p95 di c71aca3 sebesar 3431 ms SwiftShader dan 3027 ms ANGLE.
+- [x] 3f24d37 — Verifikasi ulang kontensi host D31 dengan pendeteksian dua vCPU dan pencatatan alokasi CPU aktual.
+- [ ] Startup p95 di kedua renderer masih melebihi target. Periksa regresi sesi hangat ANGLE setelah penjadwalan dikembalikan.
 
 - [x] 0.3.1 bd5397e — Uji panel privasi perangkat, pembaruan versi dari 0.3.0 dan verifikasi APK serta AAB sementara di Actions.
 - [ ] Validasi dengan kunci tetap milik pengelola sesudah persetujuan distribusi dan konfigurasi environment terproteksi.
@@ -125,6 +126,7 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 
 | Tanggal dan tahap | SHA sumber / SHA dibangun | Run CI atau perangkat, OS, RAM dan engine | Hasil dan rujukan |
 |---|---|---|---|
+| 29 Des 2026 · D31 | `3f24d37b06528d9ca0589dcc68aebfd451e46930` / sama | [Android](https://github.com/pandjiSTR/sekat/actions/runs/52492737534) · [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52492737619) | 32 tes JVM dan 23 tahap utama lulus. Lint 0 galat, 10 peringatan. Dua benchmark selesai. P95 sesi hangat ANGLE 395 ms, lebih lambat dari 314 ms pada c71aca3. Lihat BETA.md. |
 | 29 Des 2026 · Prarilis 0.3.2 | `c71aca3de25d4ffee848aadfa3532b5295245ab1` / sama | [Android](https://github.com/pandjiSTR/sekat/actions/runs/52489091309) · [Emulator](https://github.com/pandjiSTR/sekat/actions/runs/52489091290) · [Release](https://github.com/pandjiSTR/sekat/actions/runs/52490957972) | 32 tes JVM dan 23 tahap utama AVD API 36 lulus. Lint debug dan release masing-masing 0 galat dan 10 peringatan. Dua kali peluncuran bersih dan dua kali sesudah pembaruan dari 0.3.0 mempertahankan pin serta tampilan. APK publik 3.573.416 byte, SHA-256 `245415cf8afba4a37db4ed2c74c2754257fe2ff45d7156103a2970680ca0164a`. |
 | 29 Des 2026 · Release 0.3.1 | `bd5397e00edd3e546190eafe3aadec1bc976f65d` / sama | [Android 52477629933](https://github.com/pandjiSTR/sekat/actions/runs/52477629933) · [Emulator 52477630537](https://github.com/pandjiSTR/sekat/actions/runs/52477630537) · [Release 52479317324](https://github.com/pandjiSTR/sekat/actions/runs/52479317324) | Ketiga run berhasil. AVD API 36, RAM 3072 MiB, WebView 133.0.6943.137. 32 tes JVM dan 23 tahap instrumentasi lulus. Lint debug dan release masing-masing 0 galat dan 10 peringatan. APK v3, AAB uji terverifikasi. [Laporan](https://github.com/pandjiSTR/sekat/actions/runs/52479317324/artifacts/18127137356) dan BETA.md mencatat hasil serta keterbatasan. |
 | 29 Des 2026 · Release 0.3.0 | `1220291cb7d5e39f2d9b20aa34c2fc9627047ff5` / sama | [Android 52467776874](https://github.com/pandjiSTR/sekat/actions/runs/52467776874) · [Emulator 52467776834](https://github.com/pandjiSTR/sekat/actions/runs/52467776834) · [Release 52469254245](https://github.com/pandjiSTR/sekat/actions/runs/52469254245) | Tiga run berhasil. APK internal 3.557.032 byte, [APK dan AAB tanpa tanda tangan](https://github.com/pandjiSTR/sekat/actions/runs/52469254245/artifacts/18122866903). AVD API 36, WebView 133.0.6943.137. Angka performa dan keterbatasan di BETA.md. |
