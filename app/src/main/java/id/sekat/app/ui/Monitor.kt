@@ -44,7 +44,7 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current as MainActivity
-    val supported = model.engineSupport != false
+    val supported = model.ready && model.supported
     val twoColumns = fitsTwoColumns()
     var picking by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
@@ -90,6 +90,10 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                 when {
+                    !model.ready -> Button(onClick = model::start, enabled = !model.busy) {
+                        Text(tr("Coba muat profil lagi", "Retry loading profiles"))
+                    }
+                    model.engineSupport == null -> Text(tr("Memeriksa dukungan WebView…", "Checking WebView support…"))
                     !supported -> UnsupportedProfiles(model)
                     rows.isEmpty() -> {
                         Text(tr("Buat profil untuk memantau situs.", "Create a profile to monitor a site."))
@@ -129,16 +133,16 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                                 ProfileAvatar(item.avatarKey, Modifier.size(if (large) 40.dp else 30.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    Text(item.identity(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.titleSmall)
                                     if (!locked) Status(model, tab, item.pinned, item.homepage)
                                 }
-                                if (large && !locked) IconAction(tr("Buka ${item.name} di layar penuh",
-                                    "Open ${item.name} in full screen"), { model.open(tab) }) {
+                                if (large && !locked) IconAction(tr("Buka ${item.identity()} di layar penuh",
+                                    "Open ${item.identity()} in full screen"), { model.open(tab) }) {
                                     FullscreenIcon()
                                 }
                                 Box {
-                                    IconAction("Monitor · ${item.name}", { options = true }) {
+                                    IconAction("Monitor · ${item.identity()}", { options = true }) {
                                         Icon(Icons.Default.MoreVert, null)
                                     }
                                     DropdownMenu(options, { options = false }) {
@@ -198,6 +202,7 @@ private fun MonitorPicker(model: BrowserModel, rows: List<Profile>, dismiss: () 
     val activity = LocalActivity.current as MainActivity
     var selected by remember { mutableStateOf(emptySet<String>()) }
     val eligible = rows.filter { it.id in selected && !model.locked(it) }.map { it.id }.toSet()
+    if (eligible != selected) SideEffect { selected = eligible }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(tr("Pilih profil", "Choose profiles")) },

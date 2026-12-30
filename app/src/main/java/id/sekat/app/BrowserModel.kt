@@ -550,8 +550,13 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
         return if (available(tab.profileId)) frames[tab] else null
     }
 
+    fun sessionSite(tab: Tab): String? {
+        revision
+        return if (available(tab.profileId)) sessions[tab]?.site else null
+    }
+
     fun navigate(address: String) {
-        val url = address.trim().let { if ("://" in it) it else "https://$it" }
+        val url = browserAddress(address)
         if (origin(url) == null) report(tr("Masukkan alamat HTTPS yang valid.", "Enter a valid HTTPS address."))
         else screen?.page?.session?.loadUrl(url)
     }
@@ -586,6 +591,7 @@ class BrowserModel(private val app: Application) : AndroidViewModel(app), Compon
                         val frame = FrameCache.Frame(
                             display.ticket, bitmap, bitmap.allocationByteCount,
                             System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+                            site = page.site,
                         )
                         if (valid() && frames.publish(frame, sessions)) {
                             bitmap.prepareToDraw()

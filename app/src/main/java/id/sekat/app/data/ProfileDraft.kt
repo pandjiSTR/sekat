@@ -7,6 +7,8 @@ import java.util.UUID
 
 const val PROFILE_LIMIT = 50
 
+fun defaultBatchSize(existing: Int) = (PROFILE_LIMIT - existing).coerceIn(0, 5)
+
 data class DraftErrors(
     val name: String? = null,
     val count: String? = null,

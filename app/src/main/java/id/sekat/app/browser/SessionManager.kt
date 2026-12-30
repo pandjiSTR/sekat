@@ -33,6 +33,9 @@ fun isLogoutNavigation(address: String): Boolean = runCatching {
     URI(address).path.orEmpty().split('/').any { it.lowercase() in setOf("logout", "sign-out", "signout", "log-out") }
 }.getOrDefault(false)
 
+fun browserAddress(address: String): String =
+    address.trim().let { if ("://" in it) it else "https://$it" }
+
 fun origin(address: String?): String? {
     if (address.isNullOrBlank()) return null
     val uri = runCatching { URI(address) }.getOrNull() ?: return null
@@ -171,6 +174,7 @@ class SessionManager<T : Any>(
 class FrameCache<T>(private val limit: Int = CACHE_BYTES) {
     data class Frame<T>(
         val ticket: Ticket, val pixels: T, val bytes: Int, val at: Long, val capturedAt: Long,
+        val site: String? = null,
     ) {
         fun liveFor(current: Ticket?, now: Long): Long {
             val age = now - capturedAt

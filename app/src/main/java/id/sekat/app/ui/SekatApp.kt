@@ -129,7 +129,7 @@ fun SekatApp(model: BrowserModel, readyFrame: () -> Unit) {
 @Composable
 private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, state: LazyGridState?, shortList: ScrollState, filters: Filters, settings: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var selection by remember { mutableStateOf(emptySet<String>()) }
+    var picked by remember { mutableStateOf(emptySet<String>()) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val matches = remember(rows, filters.query, filters.group, filters.pinned) {
@@ -138,8 +138,12 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                 (!filters.pinned || it.pinned)
         }.sortedByDescending { it.pinned }
     }
+    val selection = if (picked.isEmpty()) picked else matches.filter {
+        it.id in picked && !it.pending && !model.locked(it)
+    }.map { it.id }.toSet()
+    if (selection != picked) SideEffect { picked = selection }
     fun top() {
-        selection = emptySet()
+        picked = emptySet()
         scope.launch {
             if (state == null) shortList.scrollTo(0) else state.scrollToItem(0)
         }
@@ -151,10 +155,13 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
         top()
     }
     fun toggle(id: String) {
-        selection = if (id in selection) selection - id else selection + id
+        picked = if (id in selection) selection - id else selection + id
     }
-    BackHandler(selection.isNotEmpty()) { selection = emptySet() }
+    BackHandler(selection.isNotEmpty()) { picked = emptySet() }
     val twoColumns = grid && fitsTwoColumns()
+    val stackActions = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width < (226.dp + 108.dp * fontScale).roundToPx()
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +196,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
             Column(Modifier.weight(1f).fillMaxWidth().testTag("profiles").verticalScroll(shortList)
                 .padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (row in matches) key(row.id) {
-                    ProfileCard(model, row, false, selection.isNotEmpty(), row.id in selection,
+                    ProfileCard(model, row, false, stackActions, selection.isNotEmpty(), row.id in selection,
                         { toggle(row.id) }, { editing = row.id })
                 }
             }
@@ -203,7 +210,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
             items(matches, key = { it.id }, contentType = { "profile" }, span = { item ->
                 GridItemSpan(if (item.id == model.expanded || item.pending) maxLineSpan else 1)
             }) { row ->
-                ProfileCard(model, row, twoColumns && row.id != model.expanded && !row.pending,
+                ProfileCard(model, row, twoColumns && row.id != model.expanded && !row.pending, stackActions,
                     selection.isNotEmpty(), row.id in selection,
                     { toggle(row.id) }, { editing = row.id })
             }
@@ -225,11 +232,11 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
             } else {
                 Column {
                   Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Default.Close, tr("Batal memilih", "Cancel selection")) }
+                    IconButton(onClick = { picked = emptySet() }) { Icon(Icons.Default.Close, tr("Batal memilih", "Cancel selection")) }
                     Text(tr("${selection.size} dipilih", "${selection.size} selected"),
                         Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                     TextButton(modifier = Modifier.weight(1f).testTag("select-all"), onClick = {
-                        selection = matches.filter { !it.pending && !model.locked(it) }.map { it.id }.toSet()
+                        picked = matches.filter { !it.pending && !model.locked(it) }.map { it.id }.toSet()
                     }) { Text(tr("Pilih semua", "Select all"), textAlign = TextAlign.Center) }
                   }
                   Row {
@@ -238,7 +245,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                     val pin = rows.any { it.id in selection && !it.pinned }
                     TextButton(modifier = Modifier.weight(1f), enabled = !model.busy, onClick = {
                         model.pin(selection, pin)
-                        selection = emptySet()
+                        picked = emptySet()
                     }) { Text(if (pin) tr("Sematkan", "Pin") else tr("Lepas pin", "Unpin")) }
                   }
                 }
@@ -320,7 +327,7 @@ private class Filters {
     var pinned by mutableStateOf(false)
 }
 
-private fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $groupName"
+internal fun Profile.identity() = if (groupName.isEmpty()) name else "$name · $groupName"
 
 private class PreviewMotion(open: Boolean) {
     var fraction by mutableFloatStateOf(if (open) 1f else 0f)
@@ -346,7 +353,7 @@ internal fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProfileCard(
-    model: BrowserModel, profile: Profile, compact: Boolean, choosing: Boolean,
+    model: BrowserModel, profile: Profile, compact: Boolean, stackActions: Boolean, choosing: Boolean,
     chosen: Boolean, toggle: () -> Unit, edit: () -> Unit,
 ) {
     val tab = remember(profile.id) { Tab(profile.id) }
@@ -392,13 +399,17 @@ private fun ProfileCard(
                     if (!profile.pending) Status(model, tab, pinned, profile.homepage)
                 }
             }
+            val separate = stackActions && !compact && !choosing && !profile.pending && model.engineSupport != false
+            if (separate) Row(Modifier.fillMaxWidth().then(action), verticalAlignment = Alignment.CenterVertically) {
+                Identity()
+            }
             if (compact) Column(Modifier.fillMaxWidth().then(action)) {
                 Identity()
                 if (selecting) Checkbox(checked = chosen, onCheckedChange = null)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                if (!compact) Row(Modifier.weight(1f).then(action), verticalAlignment = Alignment.CenterVertically) {
+                horizontalArrangement = if (separate) Arrangement.End else Arrangement.SpaceEvenly) {
+                if (!compact && !separate) Row(Modifier.weight(1f).then(action), verticalAlignment = Alignment.CenterVertically) {
                     if (selecting) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Identity() }
                         Checkbox(checked = chosen, onCheckedChange = null)
@@ -550,14 +561,18 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
         tab in model.openTabs -> tr("Siaga", "Standby")
         else -> null
     }
-    val domain = selected?.page?.site?.removePrefix("https://")
-        ?: remember(homepage) { origin(homepage)?.removePrefix("https://") } ?: tr("Beranda", "Home")
-    Text(domain, style = MaterialTheme.typography.bodySmall,
+    val site = when {
+        frame != null -> frame.site
+        selected != null -> selected.page.site
+        tab in model.openTabs -> model.sessionSite(tab)
+        else -> remember(homepage) { origin(homepage) }
+    }
+    if (site != null) Text(site.removePrefix("https://"), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (text != null) Text(text, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (pinned) Text(tr("Disematkan", "Pinned"), style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary)
+        color = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable

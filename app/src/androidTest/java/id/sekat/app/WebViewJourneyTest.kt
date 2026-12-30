@@ -280,6 +280,8 @@ class WebViewJourneyTest {
         signInHelp.assertDoesNotExist()
         ui.onNodeWithTag("address-input").performTextReplacement("https://muse.ai/")
         signInHelp.assertExists()
+        ui.onNodeWithTag("address-input").performTextReplacement("muse.ai/login")
+        signInHelp.assertExists()
         ui.onNodeWithTag("address-input").performTextReplacement("https://muse.ai.sekat.test/")
         signInHelp.assertDoesNotExist()
         text("Batal")
@@ -582,10 +584,14 @@ class WebViewJourneyTest {
         }
         ui.waitForIdle()
         save("monitor", main { ui.activity.window.decorView.drawToBitmap() })
-        ui.onNodeWithContentDescription("Buka ${a.name} di layar penuh").assertHasClickAction()
         val primary = ui.onNodeWithTag("monitor-${a.slot}").fetchSemanticsNode().boundsInWindow
         val secondary = ui.onNodeWithTag("monitor-${b.slot}").fetchSemanticsNode().boundsInWindow
         check(primary.width == secondary.width && primary.height > secondary.height)
+        icon("Buka ${a.name} · ${a.groupName} di layar penuh")
+        await { model.screen?.page?.session === first && model.screen?.fullscreen == true }
+        check(js(first, "window.alive === true && window.touches === 0") == "true")
+        icon("Kembali ke profil")
+        await { model.monitoring && model.previews.size == 2 }
         ui.onNodeWithTag("preview-${b.id}").performClick()
         await { model.focusId == b.id }
         text("Tumpuk")
@@ -595,6 +601,7 @@ class WebViewJourneyTest {
         text("Jeda")
         await { model.paused && model.previews.isEmpty() }
         check(main { model.snapshot(ta) != null && model.snapshot(tb) != null })
+        ui.onAllNodesWithText("sekat.test").assertCountEquals(2)
         text("Lanjutkan")
         await { !model.paused && refreshed(ta, 0xff146d58.toInt()) }
         ui.onNodeWithTag("preview-${a.id}").performClick()

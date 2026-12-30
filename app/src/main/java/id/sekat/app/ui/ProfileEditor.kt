@@ -18,6 +18,7 @@ import id.sekat.app.BrowserModel
 import id.sekat.app.browser.HOME
 import id.sekat.app.data.Profile
 import id.sekat.app.data.ProfileDraft
+import id.sekat.app.data.defaultBatchSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +35,8 @@ fun ProfileEditor(
     var draftKey by rememberSaveable { mutableStateOf(original?.avatarKey ?: CatAvatar.GLASSES.key) }
     var group by rememberSaveable { mutableStateOf(original?.groupName ?: initialGroup) }
     var home by rememberSaveable { mutableStateOf(original?.homepage ?: HOME) }
-    var count by rememberSaveable { mutableStateOf("5") }
+    val batchSize = defaultBatchSize(profiles.size)
+    var count by rememberSaveable { mutableStateOf(batchSize.toString()) }
     var start by rememberSaveable { mutableStateOf("1") }
     val draft = ProfileDraft(name, draftKey, group, home,
         if (multiple) count.toIntOrNull()?.takeIf { it >= 2 } ?: 0 else 1,
@@ -65,8 +67,11 @@ fun ProfileEditor(
                 if (original == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(!multiple, { multiple = false }, { Text(tr("Satu", "Single")) })
-                        FilterChip(multiple, { multiple = true }, { Text(tr("Banyak", "Multiple")) })
+                        FilterChip(multiple, { multiple = true }, { Text(tr("Banyak", "Multiple")) },
+                            enabled = batchSize >= 2)
                     }
+                    if (batchSize == 1) Text(tr("Tersisa satu slot profil.", "One profile slot left."),
+                        style = MaterialTheme.typography.bodySmall)
                 }
                 AvatarSelector(selectedKey = draftKey, onSelect = { draftKey = it })
                 OutlinedTextField(name, { name = it; nameEdited = true }, Modifier.fillMaxWidth().testTag("draft-name"),
@@ -114,7 +119,7 @@ fun ProfileEditor(
             FieldError(errors.form ?: errors.count.takeUnless { multiple })
             Button(
                 onClick = { model.save(original, draft, saved) },
-                enabled = errors.message == null && !model.busy,
+                enabled = model.ready && errors.message == null && !model.busy,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp),
             ) {
                 Text(when {

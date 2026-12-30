@@ -1,8 +1,8 @@
 # Sekat · Progres pengembangan
 
-- **Pembaruan terakhir** — 29 Desember 2026
+- **Pembaruan terakhir** — 30 Desember 2026
 - **Tahap saat ini** — Fase 3C, [prarilis 0.3.2](https://github.com/pandjiSTR/sekat/releases/tag/v0.3.2) kode 8 di SHA `c71aca3`. [APK uji](https://github.com/pandjiSTR/sekat/releases/download/v0.3.2/Sekat-0.3.2.apk) dapat diunduh tanpa login. Belum ada kunci permanen atau publikasi Play Store.
-- **Langkah berikutnya** — Verifikasi dua akun dan login Muse.ai, transfer berkas, TalkBack, biometrik, daya dan trace grafis di HP kelas menengah. Gunakan kunci permanen sebelum distribusi. Lihat [BETA.md](BETA.md) dan [PHASE0.md](PHASE0.md).
+- **Langkah berikutnya** — Verifikasi hasil [audit UI/UX 001](anti-slop/audit-001-2026-12-30.md) di GitHub Actions. Verifikasi dua akun dan login Muse.ai, transfer berkas, TalkBack, biometrik, daya dan trace grafis di HP kelas menengah masih terbuka. Gunakan kunci permanen sebelum distribusi. Lihat [BETA.md](BETA.md) dan [PHASE0.md](PHASE0.md).
 
 ## Cara memperbarui
 
@@ -175,6 +175,10 @@ Tambahkan baris per run atau pengujian. Bedakan **belum diuji**, **gagal**, **lu
 | 16 Des 2026 · Persiapan | Belum ada SHA | Pemeriksaan teks dan visual | [D01–D06](DECISIONS.md). Rujukan lokal dan urutan tahap ditinjau. CI dan HP belum diuji. |
 
 ## Riwayat sesi
+
+**30 Desember 2026 · Implementasi audit 001** — Pengguna memilih seluruh temuan 1–10. [Build Android 3aab2ff](https://github.com/pandjiSTR/sekat/actions/runs/52773265736) lulus. Review paralel menemukan domain cuplikan saat dijeda, seleksi yang terkunci ulang, kondisi awal Monitor, nama lintas grup, kapasitas kurang dari lima dan alamat tanpa skema yang perlu ditangani. Hasil commit lanjutan dicatat terpisah. Tanpa build lokal atau penerbitan versi baru.
+
+**30 Desember 2026 · Audit UI/UX 001** — Tujuh skill anti-slop 4.1.10 terpasang di Codex. Sesuai mode AFTER, [audit bernomor](anti-slop/audit-001-2026-12-30.md) memisahkan bukti tangkapan layar [CI 27263da](https://github.com/pandjiSTR/sekat/actions/runs/52494711076), kondisi WebView TinyDroid 0.11.5 pada 0.3.2 dan temuan dari pembacaan kode. Sepuluh usulan menunggu pilihan pengguna. Belum ada perubahan aplikasi, build, tes baru, push atau rilis dalam sesi ini. Checklist pengujian tetap.
 
 **29 Desember 2026 · Prarilis 0.3.2** — Atas permintaan pengguna, terbitkan APK uji di GitHub Releases melalui job manual. Tag v0.3.2, metadata aset dan hasil CI cocok. Periksa tautan anonim dengan HEAD. Lanjutkan pengukuran runner tanpa mengubah aplikasi. Bukti HP, login nyata, kunci tetap dan validasi performa fisik tetap terbuka.
 

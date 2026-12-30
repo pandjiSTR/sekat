@@ -24,6 +24,7 @@ import id.sekat.app.BrowserModel
 import id.sekat.app.Display
 import id.sekat.app.browser.HOME
 import id.sekat.app.browser.origin
+import id.sekat.app.browser.browserAddress
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
 import id.sekat.app.data.matches
@@ -105,7 +106,7 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                     )
                     TextButton(onClick = { address = false; model.navigate(profile.homepage) }) { Text(tr("Buka beranda profil", "Open profile homepage")) }
                     TextButton(onClick = { address = false; model.openTab(profile.id) }) { Text(tr("Tab baru di profil ini", "New tab in this profile")) }
-                    val destination = if (url.isBlank()) page.site else origin(url.trim())
+                    val destination = if (url.isBlank()) page.site else origin(browserAddress(url))
                     if (destination == "https://muse.ai" || destination == "https://www.muse.ai") {
                         Text(tr("Masuk ke Muse.ai", "Sign in to Muse.ai"), style = MaterialTheme.typography.titleSmall)
                         Text(tr("Jika penyedia memblokir login di sini, pilih email atau nomor ponsel bila Muse.ai menawarkannya.",

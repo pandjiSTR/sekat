@@ -3,6 +3,7 @@ package id.sekat.app.browser
 import id.sekat.app.data.Profile
 import id.sekat.app.data.Cleanup
 import id.sekat.app.data.ProfileDraft
+import id.sekat.app.data.defaultBatchSize
 import id.sekat.app.data.initialProfile
 import java.util.UUID
 import org.junit.Assert.*
@@ -127,6 +128,11 @@ class SessionManagerTest {
     }
 
     @Test fun batchErrorsIdentifyTheField() {
+        assertEquals(5, defaultBatchSize(2))
+        assertEquals(4, defaultBatchSize(46))
+        assertEquals(2, defaultBatchSize(48))
+        assertEquals(1, defaultBatchSize(49))
+        assertEquals(0, defaultBatchSize(50))
         val draft = ProfileDraft("Tim", "chef", count = 2, first = 9998)
         assertNull(draft.error(emptyList(), null))
         assertNotNull(draft.copy(first = 9999).errors(emptyList(), null).first)
