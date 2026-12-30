@@ -250,6 +250,9 @@ class WebViewJourneyTest {
         val b = profile(1)
         ui.onNodeWithText(a.name).assertIsDisplayed()
         ui.onNodeWithText(b.name).assertIsDisplayed()
+        ui.onNodeWithTag("nav-Profil").assertIsSelected()
+        ui.onNodeWithTag("nav-Monitor").assertIsNotSelected()
+        ui.onNodeWithText("Periksa perangkat").assertDoesNotExist()
         val avatars = (0..1).map { slot ->
             ui.onNodeWithTag("avatar-$slot", useUnmergedTree = true).assertIsDisplayed()
                 .fetchSemanticsNode().boundsInWindow
@@ -272,6 +275,14 @@ class WebViewJourneyTest {
         save("dashboard", checkNotNull(dashboard))
         android.util.Log.i("SekatJourney", "stage=storage")
         val first = load(a)
+        ui.onNodeWithTag("address-bar").performClick()
+        val signInHelp = ui.onNodeWithText("Masuk ke Muse.ai")
+        signInHelp.assertDoesNotExist()
+        ui.onNodeWithTag("address-input").performTextReplacement("https://muse.ai/")
+        signInHelp.assertExists()
+        ui.onNodeWithTag("address-input").performTextReplacement("https://muse.ai.sekat.test/")
+        signInHelp.assertDoesNotExist()
+        text("Batal")
         storage(first, null)
         storage(first, "A", write = true)
         check(js(first, "window.alive = true") == "true")
@@ -500,8 +511,12 @@ class WebViewJourneyTest {
         check(main { !model.locked(profile(0)) })
         icon("Tambah profil")
         text("Banyak")
+        ui.onNodeWithText("Nama harus berisi 1–40 karakter, termasuk nomor.").assertDoesNotExist()
+        ui.onNodeWithText("Isi awalan nama untuk melihat contoh.").assertExists()
         icon("Astronaut")
         ui.onNodeWithTag("draft-name").performTextReplacement("Tim")
+        ui.onNodeWithTag("draft-count").performTextReplacement("1")
+        ui.onNodeWithText("Isi minimal 2 profil atau pilih Satu.").assertExists()
         ui.onNodeWithTag("draft-count").performTextReplacement("48")
         ui.onNodeWithTag("draft-group").performTextReplacement("Kerja")
         ui.onNodeWithTag("draft-home").performTextReplacement("https://sekat.test/start")
@@ -516,7 +531,10 @@ class WebViewJourneyTest {
         ui.onNodeWithTag("search").performTextReplacement("sekat.test")
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         ui.onNodeWithText("Tim 01").performTouchInput { longClick() }
+        ui.onNodeWithText("1 dipilih").assertIsDisplayed()
+        ui.onNodeWithText("Tim 01").assertIsOn()
         ui.onNodeWithTag("select-all").performClick()
+        ui.onNodeWithText("48 dipilih").assertIsDisplayed()
         text("Sematkan")
         await { !model.busy && model.profiles.value.count { it.pinned } == 48 }
         icon("Tampilan kisi")
@@ -534,9 +552,12 @@ class WebViewJourneyTest {
         js(first, "window.alive = true")
         js(second, "document.body.style.backgroundColor = '#4852ad'")
         icon("Kembali ke profil")
-        ui.onNodeWithText(a.name).performTouchInput { longClick() }
-        ui.onNodeWithTag("select-all").performClick()
-        text("Monitor")
+        ui.onNodeWithTag("nav-Monitor").performClick()
+        text("Pilih profil")
+        ui.onNodeWithText("Tambahkan (0)").assertIsNotEnabled()
+        text(a.name)
+        text(b.name)
+        text("Tambahkan (2)")
         await { model.monitorIds.size == 2 && model.previews.size == 2 }
         fun refreshed(tab: Tab, rgb: Int): Boolean {
             val frame = model.snapshot(tab) ?: return false
@@ -561,6 +582,10 @@ class WebViewJourneyTest {
         }
         ui.waitForIdle()
         save("monitor", main { ui.activity.window.decorView.drawToBitmap() })
+        ui.onNodeWithContentDescription("Buka ${a.name} di layar penuh").assertHasClickAction()
+        val primary = ui.onNodeWithTag("monitor-${a.slot}").fetchSemanticsNode().boundsInWindow
+        val secondary = ui.onNodeWithTag("monitor-${b.slot}").fetchSemanticsNode().boundsInWindow
+        check(primary.width == secondary.width && primary.height > secondary.height)
         ui.onNodeWithTag("preview-${b.id}").performClick()
         await { model.focusId == b.id }
         text("Tumpuk")
@@ -822,6 +847,7 @@ class WebViewJourneyTest {
         }
         ui.onNodeWithText("Tim 01").assertIsDisplayed()
         ui.onNodeWithTag("open-search").assertIsDisplayed().assertHasClickAction()
+        ui.onNode(hasText("Tim 01") and hasText("Disematkan")).assertIsDisplayed()
         ui.waitForIdle()
         save("large-text", main { ui.activity.window.decorView.drawToBitmap() })
         ui.onNodeWithTag("profiles").performScrollToIndex(47)

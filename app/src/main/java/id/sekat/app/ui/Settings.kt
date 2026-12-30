@@ -114,7 +114,7 @@ fun Settings(model: BrowserModel, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun DevicePrivacy(activity: MainActivity, model: BrowserModel, close: () -> Unit) {
+internal fun DevicePrivacy(activity: MainActivity, model: BrowserModel, close: () -> Unit) {
     fun hasLock() = activity.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     var locked by remember { mutableStateOf(hasLock()) }
     var location by remember { mutableStateOf(model.requests.locationGranted()) }

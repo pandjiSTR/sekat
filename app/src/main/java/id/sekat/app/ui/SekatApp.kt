@@ -11,6 +11,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,6 +31,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
@@ -150,7 +154,8 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
         selection = if (id in selection) selection - id else selection + id
     }
     BackHandler(selection.isNotEmpty()) { selection = emptySet() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    val twoColumns = grid && fitsTwoColumns()
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Profil", "Profiles"), Modifier.weight(1f, fill = false).semantics { heading() },
@@ -173,8 +178,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                 }
             }
         }
-        if (model.engineSupport == false) Text(tr("Perbarui Android System WebView untuk menggunakan profil terpisah.", "Update Android System WebView to use separate profiles."),
-            color = MaterialTheme.colorScheme.error)
+        if (model.engineSupport == false) UnsupportedProfiles(model)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!model.ready && !model.busy) Button(onClick = model::start) { Text(tr("Coba muat profil lagi", "Retry loading profiles")) }
         if (model.ready && matches.isEmpty()) {
@@ -190,7 +194,7 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                 }
             }
         } else LazyVerticalGrid(
-            columns = GridCells.Fixed(if (grid) 2 else 1),
+            columns = GridCells.Fixed(if (twoColumns) 2 else 1),
             state = state, modifier = Modifier.weight(1f).fillMaxWidth().testTag("profiles"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -199,16 +203,15 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
             items(matches, key = { it.id }, contentType = { "profile" }, span = { item ->
                 GridItemSpan(if (item.id == model.expanded || item.pending) maxLineSpan else 1)
             }) { row ->
-                ProfileCard(model, row, grid && row.id != model.expanded && !row.pending,
+                ProfileCard(model, row, twoColumns && row.id != model.expanded && !row.pending,
                     selection.isNotEmpty(), row.id in selection,
                     { toggle(row.id) }, { editing = row.id })
             }
         }
-        Surface(Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(32.dp)) {
-            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                if (selection.isEmpty()) {
-                    TextButton(onClick = { top() }) { Text(tr("Profil", "Profiles")) }
+        Surface(Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(20.dp)) {
+            if (selection.isEmpty()) {
+                Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Destination(tr("Profil", "Profiles"), true, ::top)
                     val addLabel = tr("Tambah profil", "Add profile")
                     val canAdd = model.ready && !model.busy
                     Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape)
@@ -217,18 +220,27 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
                         .semantics { contentDescription = addLabel }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Add, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.surface)
                     }
-                    TextButton(onClick = { model.showMonitor(true) }) { Text("Monitor") }
-                } else {
+                    Destination("Monitor", false) { model.showMonitor(true) }
+                }
+            } else {
+                Column {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Default.Close, tr("Batal memilih", "Cancel selection")) }
-                    TextButton(modifier = Modifier.testTag("select-all"), onClick = {
+                    Text(tr("${selection.size} dipilih", "${selection.size} selected"),
+                        Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    TextButton(modifier = Modifier.weight(1f).testTag("select-all"), onClick = {
                         selection = matches.filter { !it.pending && !model.locked(it) }.map { it.id }.toSet()
-                    }) { Text(tr("Semua", "All") + " (${selection.size})") }
-                    TextButton(onClick = { model.addToMonitor(selection) }, enabled = !model.busy) { Text("Monitor") }
+                    }) { Text(tr("Pilih semua", "Select all"), textAlign = TextAlign.Center) }
+                  }
+                  Row {
+                    TextButton(modifier = Modifier.weight(1f), onClick = { model.addToMonitor(selection) },
+                        enabled = !model.busy && model.engineSupport != false) { Text("Monitor") }
                     val pin = rows.any { it.id in selection && !it.pinned }
-                    TextButton(enabled = !model.busy, onClick = {
+                    TextButton(modifier = Modifier.weight(1f), enabled = !model.busy, onClick = {
                         model.pin(selection, pin)
                         selection = emptySet()
                     }) { Text(if (pin) tr("Sematkan", "Pin") else tr("Lepas pin", "Unpin")) }
+                  }
                 }
             }
         }
@@ -240,10 +252,38 @@ private fun Dashboard(model: BrowserModel, rows: List<Profile>, grid: Boolean, s
 }
 
 @Composable
+internal fun fitsTwoColumns(): Boolean {
+    val width = LocalWindowInfo.current.containerSize.width
+    return with(LocalDensity.current) { width >= (52.dp + 320.dp * fontScale.coerceAtLeast(1f)).roundToPx() }
+}
+
+@Composable
+internal fun UnsupportedProfiles(model: BrowserModel) {
+    var checking by remember { mutableStateOf(false) }
+    Text(tr("WebView di perangkat ini belum mendukung profil terpisah.",
+        "WebView on this device doesn’t support separate profiles."), style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick = { checking = true }) { Text(tr("Periksa perangkat", "Check device")) }
+    if (checking) DevicePrivacy(LocalActivity.current as MainActivity, model) { checking = false }
+}
+
+@Composable
+private fun RowScope.Destination(label: String, active: Boolean, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.weight(1f).heightIn(min = 52.dp).testTag("nav-$label").clip(previewShape)
+        .selectable(active, role = Role.Tab, onClick = click),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+            color = if (active) colors.primary else colors.onSurfaceVariant)
+        Spacer(Modifier.padding(top = 4.dp).size(24.dp, 3.dp)
+            .background(if (active) colors.primary else Color.Transparent, cardShape))
+    }
+}
+
+@Composable
 private fun ProfileSearch(query: String, change: (String) -> Unit) {
     var active by remember { mutableStateOf(false) }
     val label = tr("Cari nama, grup, atau domain", "Search name, group or domain")
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     if (active || query.isNotEmpty()) {
         val focus = remember { FocusRequester() }
         OutlinedTextField(query, change,
@@ -297,10 +337,9 @@ internal fun GroupFilter(label: String, selected: Boolean, choose: () -> Unit) {
         .selectable(selected, role = Role.Button, onClick = choose)
         .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         Text(label, style = MaterialTheme.typography.labelLarge,
-            color = if (selected) colors.surface else colors.onSurface,
-            modifier = Modifier.background(if (selected) colors.onSurface else colors.surface, pill)
-                .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, pill)
-                .padding(horizontal = 16.dp, vertical = 7.dp))
+            color = if (selected) colors.surface else colors.onSurfaceVariant,
+            modifier = Modifier.background(if (selected) colors.onSurface else Color.Transparent, pill)
+                .padding(horizontal = 14.dp, vertical = 7.dp))
     }
 }
 
@@ -332,12 +371,15 @@ private fun ProfileCard(
 
     val motion = remember(tab) { PreviewMotion(expanded) }
     Surface(shape = cardShape,
-        color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(if (compact) 10.dp else 14.dp)) {
-            val action = Modifier.combinedClickable(
-                enabled = available, onClickLabel = if (choosing) tr("Pilih profil", "Select profile") else tr("Buka profil", "Open profile"),
+        color = if (chosen) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp)) {
+            val selecting = choosing && !profile.pending
+            val action = if (selecting) Modifier.toggleable(
+                value = chosen, enabled = available, role = Role.Checkbox, onValueChange = { toggle() }
+            ) else Modifier.combinedClickable(
+                enabled = available, onClickLabel = tr("Buka profil", "Open profile"),
                 onLongClickLabel = tr("Pilih beberapa profil", "Select multiple profiles"), onLongClick = toggle,
-                onClick = { if (choosing) toggle() else model.open(tab) },
+                onClick = { model.open(tab) },
             )
             @Composable fun Identity() {
                 ProfileAvatar(profile.avatarKey, Modifier.testTag("avatar-${profile.slot}"))
@@ -350,15 +392,19 @@ private fun ProfileCard(
                     if (!profile.pending) Status(model, tab, pinned, profile.homepage)
                 }
             }
-            if (compact) Column(Modifier.fillMaxWidth().then(action)) { Identity() }
+            if (compact) Column(Modifier.fillMaxWidth().then(action)) {
+                Identity()
+                if (selecting) Checkbox(checked = chosen, onCheckedChange = null)
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (!compact) Row(Modifier.weight(1f).then(action), verticalAlignment = Alignment.CenterVertically) {
-                    Identity()
+                    if (selecting) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Identity() }
+                        Checkbox(checked = chosen, onCheckedChange = null)
+                    } else Identity()
                 }
-                if (choosing && !profile.pending) {
-                    Checkbox(checked = chosen, onCheckedChange = { toggle() })
-                } else if (!profile.pending) {
+                if (!choosing && !profile.pending && model.engineSupport != false) {
                     val previewLabel = if (expanded) tr("Tutup pratinjau ${profile.name}", "Close preview of ${profile.name}")
                         else tr("Lihat pratinjau ${profile.name}", "Preview ${profile.name}")
                     IconAction(previewLabel, { model.togglePreview(profile.id) }, available) {
@@ -492,7 +538,7 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
         }
     }
     val text = when {
-        model.engineSupport == false -> tr("Tidak didukung", "Unsupported")
+        model.engineSupport == false -> null
         selected?.page?.failed == true -> tr("Gagal memuat", "Failed to load")
         selected?.page?.captureAllowed == false -> tr("Pratinjau disembunyikan", "Preview hidden")
         frame != null && selected != null && frame.ticket == selected.ticket &&
@@ -502,10 +548,16 @@ internal fun Status(model: BrowserModel, tab: Tab, pinned: Boolean, homepage: St
         }
         selected != null -> if (selected.page.loading) tr("Memuat…", "Loading…") else tr("Menunggu cuplikan", "Waiting for snapshot")
         tab in model.openTabs -> tr("Siaga", "Standby")
-        else -> remember(homepage) { origin(homepage)?.removePrefix("https://") } ?: tr("Beranda", "Home")
+        else -> null
     }
-    Text(if (pinned) tr("$text · Pin", "$text · Pinned") else text, style = MaterialTheme.typography.bodySmall,
+    val domain = selected?.page?.site?.removePrefix("https://")
+        ?: remember(homepage) { origin(homepage)?.removePrefix("https://") } ?: tr("Beranda", "Home")
+    Text(domain, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (text != null) Text(text, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (pinned) Text(tr("Disematkan", "Pinned"), style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable

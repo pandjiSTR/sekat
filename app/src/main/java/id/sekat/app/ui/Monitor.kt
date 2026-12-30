@@ -5,6 +5,9 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +44,10 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
     val state = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current as MainActivity
+    val supported = model.engineSupport != false
+    val twoColumns = fitsTwoColumns()
+    var picking by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
     val unlocked = members.filterNot(model::locked).map { it.id }
     val active = model.canRender && !model.busy && model.supported && !model.chooseTab
     LaunchedEffect(state, ordered, unlocked, active, focus, layout, model.openTabs) {
@@ -50,18 +59,18 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                 model.watchVisible(candidates)
             }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Monitor", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                MonitorCounts(model, members, active)
+                if (members.isNotEmpty() && supported) MonitorCounts(model, members, active)
             }
-            if (members.isNotEmpty()) TextButton(onClick = { model.pause(!model.paused) }) {
+            if (members.isNotEmpty() && supported) TextButton(onClick = { model.pause(!model.paused) }) {
                 Text(if (model.paused) tr("Lanjutkan", "Resume") else tr("Jeda", "Pause"))
             }
             SettingsButton(settings)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (members.isNotEmpty() && supported) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Keep the grid viewport stable when a pinned tab prevents another preview.
             if (active && model.monitorFull) {
                 TextButton(onClick = { model.chooseTab = true }) {
@@ -76,22 +85,38 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                 }
             }
         }
-        if (members.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                Text(tr("Belum ada profil di Monitor.", "No profiles in Monitor yet."))
-                Text(tr("Tekan lama kartu profil, lalu pilih Monitor.", "Hold a profile card, then select Monitor."))
-                Button(onClick = { model.showMonitor(false) }) { Text(tr("Pilih profil", "Choose profiles")) }
+        if (members.isEmpty() || !supported) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                when {
+                    !supported -> UnsupportedProfiles(model)
+                    rows.isEmpty() -> {
+                        Text(tr("Buat profil untuk memantau situs.", "Create a profile to monitor a site."))
+                        Button(onClick = { creating = true }, enabled = !model.busy) {
+                            Text(tr("Buat profil", "Create profile"))
+                        }
+                    }
+                    rows.all { it.pending } -> Text(tr("Selesaikan penghapusan di daftar profil.",
+                        "Finish removing profiles in the profile list."))
+                    else -> {
+                        Text(tr("Belum ada profil di Monitor.", "No profiles in Monitor yet."),
+                            style = MaterialTheme.typography.titleMedium)
+                        Button(onClick = { picking = true }, enabled = !model.busy) {
+                            Text(tr("Pilih profil", "Choose profiles"))
+                        }
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(if (layout == "stack") 1 else 2), state = state,
+                columns = GridCells.Fixed(if (layout == "stack" || !twoColumns) 1 else 2), state = state,
                 modifier = Modifier.weight(1f).testTag("monitor-cards"),
                 verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 items(ordered, key = { it.id }, contentType = { "monitor" }, span = { item ->
-                    GridItemSpan(if (layout == "focus" && item == focus) maxLineSpan else 1)
+                    GridItemSpan(if (layout == "focus" && (item == focus || ordered.size <= 2)) maxLineSpan else 1)
                 }) { item ->
                     val large = layout == "focus" && item == focus
                     val tab = Tab(item.id)
@@ -108,8 +133,9 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
                                         style = MaterialTheme.typography.titleSmall)
                                     if (!locked) Status(model, tab, item.pinned, item.homepage)
                                 }
-                                if (large && !locked) IconAction(tr("Buka", "Open") + " " + item.name, { model.open(tab) }) {
-                                    Icon(Icons.Default.ArrowForward, null)
+                                if (large && !locked) IconAction(tr("Buka ${item.name} di layar penuh",
+                                    "Open ${item.name} in full screen"), { model.open(tab) }) {
+                                    FullscreenIcon()
                                 }
                                 Box {
                                     IconAction("Monitor · ${item.name}", { options = true }) {
@@ -149,6 +175,63 @@ fun Monitor(model: BrowserModel, rows: List<Profile>, settings: () -> Unit) {
             Text(tr("Kembali ke profil", "Back to profiles"))
         }
     }
+    if (creating && supported) ProfileEditor(model, rows, null, "",
+        dismiss = { creating = false }, saved = { creating = false; picking = true })
+    if (picking && supported) MonitorPicker(model, rows.filterNot { it.pending }) { picking = false }
+}
+
+@Composable
+private fun FullscreenIcon() {
+    val ink = LocalContentColor.current
+    Canvas(Modifier.size(24.dp).padding(3.dp)) {
+        val stroke = 2.dp.toPx()
+        for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) {
+            val corner = center + Offset(x * (center.x - stroke / 2), y * (center.y - stroke / 2))
+            drawLine(ink, corner, corner - Offset(x * 5.dp.toPx(), 0f), stroke)
+            drawLine(ink, corner, corner - Offset(0f, y * 5.dp.toPx()), stroke)
+        }
+    }
+}
+
+@Composable
+private fun MonitorPicker(model: BrowserModel, rows: List<Profile>, dismiss: () -> Unit) {
+    val activity = LocalActivity.current as MainActivity
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    val eligible = rows.filter { it.id in selected && !model.locked(it) }.map { it.id }.toSet()
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(tr("Pilih profil", "Choose profiles")) },
+        text = {
+            LazyColumn {
+                items(rows, key = { it.id }, contentType = { "picker" }) { profile ->
+                    val locked = model.locked(profile)
+                    val checked = profile.id in eligible
+                    val action = if (locked) Modifier.clickable(role = Role.Button) {
+                        activity.authenticate { model.authenticated(profile.id) }
+                    } else Modifier.toggleable(checked, role = Role.Checkbox) {
+                        selected = if (it) selected + profile.id else selected - profile.id
+                    }
+                    Row(Modifier.fillMaxWidth().then(action).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ProfileAvatar(profile.avatarKey)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                            if (profile.groupName.isNotBlank()) Text(profile.groupName)
+                            if (locked) Text(tr("Buka kunci", "Unlock"), color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (!locked) Checkbox(checked, onCheckedChange = null)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = eligible.isNotEmpty() && !model.busy, onClick = {
+                model.addToMonitor(eligible)
+                dismiss()
+            }) { Text(tr("Tambahkan", "Add") + " (${eligible.size})") }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(tr("Batal", "Cancel")) } },
+    )
 }
 
 @Composable

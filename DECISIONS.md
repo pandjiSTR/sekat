@@ -193,6 +193,10 @@ Atas permintaan pengguna, izinkan prarilis APK uji dari workflow manual dengan o
 
 **Tindak lanjut D31** — Hasil 3f24d37 di BETA.md menunjukkan p95 startup biasa lebih rendah pada SwiftShader dan lebih tinggi pada ANGLE. P95 sesi hangat ANGLE juga melewati 350 ms. Batasi percobaan alokasi CPU hanya untuk SwiftShader. Pertahankan angka dari kedua konfigurasi. Perbedaan tidak boleh diklaim sebagai perbaikan APK.
 
+## D32 · 30 Desember 2026 · Fase 3C · Keterbacaan profil
+
+Disetujui untuk implementasi melalui [audit 001](anti-slop/audit-001-2026-12-30.md). Simpan preferensi kisi saat lebar jendela atau skala teks hanya memungkinkan satu kolom. Dua kartu memerlukan masing-masing 160 dp dikalikan skala teks minimal 1, ditambah margin dan jarak 52 dp. Siapkan baris terpisah untuk status sesi dan sematan agar keduanya tidak saling menutupi. Saat Monitor fokus berisi dua profil, keduanya memakai lebar penuh. Batas sesi dan syarat isolasi D11 tetap berlaku.
+
 ## Memperbarui catatan
 
 Tambahkan entri bernomor dengan tanggal, tahap, status, alasan, dampak dan tautan bukti. Bila keputusan berubah, tandai entri sebelumnya sebagai digantikan dan tautkan keputusan baru. Pertahankan riwayatnya.

@@ -126,6 +126,16 @@ class SessionManagerTest {
         assertNull(conflict.copy(group = "lain").error(all.take(1), null))
     }
 
+    @Test fun batchErrorsIdentifyTheField() {
+        val draft = ProfileDraft("Tim", "chef", count = 2, first = 9998)
+        assertNull(draft.error(emptyList(), null))
+        assertNotNull(draft.copy(first = 9999).errors(emptyList(), null).first)
+        assertNotNull(draft.copy(count = 0).errors(emptyList(), null).count)
+        assertNotNull(draft.copy(count = Int.MAX_VALUE).errors(emptyList(), null).count)
+        assertNotNull(draft.copy(name = "T".repeat(36)).errors(emptyList(), null).name)
+        assertNull(draft.copy(name = "T".repeat(35)).error(emptyList(), null))
+    }
+
     @Test fun rejectUnsafeHomepageAndInvalidRange() {
         val draft = ProfileDraft("A", "chef")
         for (url in listOf("javascript:alert(1)", "http://sekat.test", "https://user@sekat.test", "file:///")) {

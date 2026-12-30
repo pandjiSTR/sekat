@@ -7,6 +7,17 @@ import java.util.UUID
 
 const val PROFILE_LIMIT = 50
 
+data class DraftErrors(
+    val name: String? = null,
+    val count: String? = null,
+    val first: String? = null,
+    val group: String? = null,
+    val home: String? = null,
+    val form: String? = null,
+) {
+    val message get() = form ?: name ?: count ?: first ?: group ?: home
+}
+
 data class ProfileDraft(
     val name: String,
     val avatar: String,
@@ -22,17 +33,34 @@ data class ProfileDraft(
         }
     }
 
-    fun error(rows: List<Profile>, original: Profile?): String? {
-        if (original != null && (original !in rows || count != 1)) return tr("Profil sudah berubah. Buka ulang formulir.", "This profile changed. Reopen the form.")
-        if (name.isBlank() || names().any { it.length > 40 }) return tr("Nama harus berisi 1–40 karakter, termasuk nomor.", "Use 1–40 characters, including the number.")
-        if (names().isEmpty()) return tr("Periksa jumlah dan rentang nomor 1–9999.", "Check the count and number range (1–9999).")
-        if (original == null && count + rows.size > PROFILE_LIMIT) return tr("Maksimal 50 profil, termasuk yang menunggu penghapusan.", "Limit of 50 profiles, including those pending deletion.")
-        if (group.trim().length > 32) return tr("Nama grup maksimal 32 karakter.", "Use up to 32 characters for the group name.")
-        if (home.trim().length > 2048 || origin(home.trim()) == null) return tr("Gunakan alamat HTTPS tanpa informasi login.", "Use an HTTPS address without login details.")
-        val conflict = names().firstOrNull { candidate ->
+    fun error(rows: List<Profile>, original: Profile?) = errors(rows, original).message
+
+    fun errors(rows: List<Profile>, original: Profile?): DraftErrors {
+        if (original != null && (original !in rows || count != 1)) return DraftErrors(
+            form = tr("Profil sudah berubah. Buka ulang formulir.", "This profile changed. Reopen the form."))
+        val labels = names()
+        val conflict = labels.firstOrNull { candidate ->
             rows.any { it.id != original?.id && it.groupName.equals(group.trim(), true) && it.name.equals(candidate, true) }
         }
-        return conflict?.let { tr("Nama $it sudah dipakai di grup ini.", "The name $it is already taken in this group.") }
+        return DraftErrors(
+            name = when {
+                name.isBlank() || name.trim().length > 40 || labels.any { it.length > 40 } ->
+                    tr("Nama harus berisi 1–40 karakter, termasuk nomor.", "Use 1–40 characters, including the number.")
+                conflict != null -> tr("Nama $conflict sudah dipakai di grup ini.", "The name $conflict is already taken in this group.")
+                else -> null
+            },
+            count = when {
+                count < 1 -> tr("Isi minimal 2 profil atau pilih Satu.", "Enter at least 2 profiles or choose Single.")
+                original == null && count > PROFILE_LIMIT - rows.size ->
+                    tr("Maksimal 50 profil, termasuk yang menunggu penghapusan.", "Limit of 50 profiles, including those pending deletion.")
+                else -> null
+            },
+            first = if (first !in 1..9999 || (count in 1..PROFILE_LIMIT && first + count > 10000))
+                tr("Nomor awal dan akhir harus antara 1 dan 9999.", "Start and end numbers must be between 1 and 9999.") else null,
+            group = if (group.trim().length > 32) tr("Nama grup maksimal 32 karakter.", "Use up to 32 characters for the group name.") else null,
+            home = if (home.trim().length > 2048 || origin(home.trim()) == null)
+                tr("Gunakan alamat HTTPS tanpa informasi login.", "Use an HTTPS address without login details.") else null,
+        )
     }
 
     fun build(rows: List<Profile>, original: Profile?): List<Profile> {

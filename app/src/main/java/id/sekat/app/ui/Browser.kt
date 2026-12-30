@@ -16,12 +16,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.sekat.app.BrowserModel
 import id.sekat.app.Display
 import id.sekat.app.browser.HOME
+import id.sekat.app.browser.origin
 import id.sekat.app.browser.Tab
 import id.sekat.app.data.Profile
 import id.sekat.app.data.matches
@@ -43,7 +45,7 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                 ) {
                     Text(tr("Halaman tidak dapat dibuka", "Unable to open page"), style = MaterialTheme.typography.titleLarge)
                     Text(if (page.securityError) tr("Koneksi aman gagal. Periksa alamat situs dan waktu perangkat.", "Secure connection failed. Check the address and device time.")
-                        else tr("Periksa koneksi dan alamat HTTPS. Jika login dibatasi, coba metode email resmi yang tersedia di situs.", "Check your connection and the HTTPS address. If sign-in is restricted, try an official email option."))
+                        else tr("Periksa koneksi dan alamat HTTPS.", "Check your connection and the HTTPS address."))
                     Button(onClick = { page.session.reload() }) { Text(tr("Coba lagi", "Retry")) }
                     TextButton(onClick = { model.navigate(HOME) }) { Text(tr("Buka Muse.ai", "Open Muse.ai")) }
                 }
@@ -77,7 +79,7 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                     }
                     Text(
                         page.site?.removePrefix("https://") ?: tr("Alamat HTTPS", "HTTPS address"),
-                        Modifier.weight(1f).clickable(onClickLabel = tr("Buka alamat", "Open address")) { address = true }
+                        Modifier.weight(1f).testTag("address-bar").clickable(onClickLabel = tr("Buka alamat", "Open address")) { address = true }
                             .padding(vertical = 14.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -97,14 +99,19 @@ fun Browser(model: BrowserModel, display: Display, profile: Profile, rows: List<
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     page.site?.let { Text(it) }
                     OutlinedTextField(
-                        value = url, onValueChange = { url = it }, singleLine = true,
+                        value = url, onValueChange = { url = it }, singleLine = true, modifier = Modifier.testTag("address-input"),
                         label = { Text(tr("Alamat HTTPS", "HTTPS address")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
                     TextButton(onClick = { address = false; model.navigate(profile.homepage) }) { Text(tr("Buka beranda profil", "Open profile homepage")) }
                     TextButton(onClick = { address = false; model.openTab(profile.id) }) { Text(tr("Tab baru di profil ini", "New tab in this profile")) }
-                    Text(tr("Masuk langsung di muse.ai dengan email atau nomor ponsel jika ditawarkan. Jika penyedia memblokir login di browser ini, gunakan metode lain yang tersedia di situs.", "Sign in at muse.ai by email or phone if offered. If the provider blocks embedded sign-in, use a method supported by the site."),
-                        style = MaterialTheme.typography.bodySmall)
+                    val destination = if (url.isBlank()) page.site else origin(url.trim())
+                    if (destination == "https://muse.ai" || destination == "https://www.muse.ai") {
+                        Text(tr("Masuk ke Muse.ai", "Sign in to Muse.ai"), style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Jika penyedia memblokir login di sini, pilih email atau nomor ponsel bila Muse.ai menawarkannya.",
+                            "If your provider blocks sign-in here, choose email or phone if Muse.ai offers it."),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             },
             confirmButton = {

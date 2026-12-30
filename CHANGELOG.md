@@ -2,6 +2,12 @@
 
 Catat perubahan bermakna menurut tanggal, terbaru di atas. Gunakan bagian **Belum dirilis** sampai ada rilis aktual. Saat merilis, pindahkan entri terkait ke versi dan tanggal rilis. Catat pekerjaan berjalan di [PROGRESS.md](PROGRESS.md) dan alasan teknis di [DECISIONS.md](DECISIONS.md).
 
+## Belum dirilis
+
+- 30 Desember 2026 · [Audit UI/UX 001](anti-slop/audit-001-2026-12-30.md). Profil menampilkan satu keterangan kompatibilitas, filter lebih ringan, navigasi dengan posisi aktif, jumlah pilihan dan sematan terpisah. Kisi menyesuaikan ukuran teks.
+- Monitor kosong menyediakan pemilih profil. Mode fokus memakai lebar penuh untuk dua sesi dan membedakan tindakan layar penuh dari maju di riwayat.
+- Formulir memberi petunjuk sebelum nama diisi dan memisahkan kesalahan jumlah dari rentang nomor. Dialog alamat membatasi bantuan login ke Muse.ai.
+
 ## 29 Desember 2026 · 0.3.2 · Prarilis Android
 
 - [Prarilis 0.3.2 kode 8](https://github.com/pandjiSTR/sekat/releases/tag/v0.3.2) tersedia melalui GitHub Releases. Pramuat variasi font Compose, sinkronkan renderer dengan akhir animasi dan lepaskan penantian frame setelah pembacaan data.

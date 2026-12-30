@@ -39,7 +39,10 @@ fun ProfileEditor(
     val draft = ProfileDraft(name, draftKey, group, home,
         if (multiple) count.toIntOrNull()?.takeIf { it >= 2 } ?: 0 else 1,
         if (multiple) start.toIntOrNull() ?: 0 else 1)
-    val invalid = draft.error(profiles, original)
+    var nameEdited by rememberSaveable { mutableStateOf(false) }
+    val errors = draft.errors(profiles, original)
+    val nameError = errors.name.takeIf { nameEdited || name.isNotBlank() }
+    val examples = if (multiple && name.isNotBlank()) draft.names() else emptyList()
     val title = when {
         original == null -> tr("Profil baru", "New profile")
         original.pending -> tr("Buat profil pengganti", "Create replacement profile")
@@ -66,23 +69,33 @@ fun ProfileEditor(
                     }
                 }
                 AvatarSelector(selectedKey = draftKey, onSelect = { draftKey = it })
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("draft-name"),
+                OutlinedTextField(name, { name = it; nameEdited = true }, Modifier.fillMaxWidth().testTag("draft-name"),
+                    isError = nameError != null,
                     singleLine = true, label = { Text(if (multiple) tr("Awalan nama", "Name prefix") else tr("Nama profil", "Profile name")) })
+                FieldError(nameError)
                 if (multiple) {
+                    if (name.isBlank() && !nameEdited) Text(tr("Isi awalan nama untuk melihat contoh.",
+                        "Enter a name prefix to see examples."), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(count, { count = it }, Modifier.weight(1f).testTag("draft-count"),
+                            isError = errors.count != null,
                             singleLine = true, label = { Text(tr("Jumlah", "Count")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        OutlinedTextField(start, { start = it }, Modifier.weight(1f),
+                        OutlinedTextField(start, { start = it }, Modifier.weight(1f).testTag("draft-start"),
+                            isError = errors.first != null,
                             singleLine = true, label = { Text(tr("Nomor awal", "Start number")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
-                    if (name.isNotBlank() && draft.names().isNotEmpty()) {
-                        Text(tr("${draft.names().first()} sampai ${draft.names().last()}", "${draft.names().first()} to ${draft.names().last()}"))
+                    FieldError(errors.count)
+                    FieldError(errors.first)
+                    if (examples.isNotEmpty()) {
+                        Text(tr("${examples.first()} sampai ${examples.last()}", "${examples.first()} to ${examples.last()}"))
                     }
                 }
                 OutlinedTextField(group, { group = it }, Modifier.fillMaxWidth().testTag("draft-group"),
+                    isError = errors.group != null,
                     singleLine = true, label = { Text(tr("Grup (opsional)", "Group (optional)")) })
+                FieldError(errors.group)
                 val groups = profiles.map { it.groupName }.distinct().filter { it.isNotEmpty() }
                 if (groups.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,25 +104,31 @@ fun ProfileEditor(
                     }
                 }
                 OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth().testTag("draft-home"),
+                    isError = errors.home != null,
                     singleLine = true, label = { Text(tr("Beranda HTTPS", "HTTPS homepage")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                FieldError(errors.home)
                 if (original != null && !original.pending) Text(tr("Beranda digunakan saat membuka sesi baru.", "The homepage will open in new sessions."))
                 if (original?.pending == true) Text(tr("Profil pengganti dimulai dengan data situs kosong.", "The replacement starts with no site data."))
             }
-            if (invalid != null && (name.isNotEmpty() || multiple)) {
-                Text(invalid, color = MaterialTheme.colorScheme.error)
-            }
+            FieldError(errors.form ?: errors.count.takeUnless { multiple })
             Button(
                 onClick = { model.save(original, draft, saved) },
-                enabled = invalid == null && !model.busy,
+                enabled = errors.message == null && !model.busy,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp),
             ) {
                 Text(when {
                     original != null && !original.pending -> tr("Simpan", "Save")
-                    multiple -> tr("Buat ${draft.count} profil", "Create ${draft.count} profiles")
+                    multiple && errors.count == null -> tr("Buat ${draft.count} profil", "Create ${draft.count} profiles")
                     else -> tr("Buat profil", "Create profile")
                 })
             }
         }
     }
+}
+
+@Composable
+private fun FieldError(message: String?) {
+    if (message != null) Text(message, color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall)
 }
